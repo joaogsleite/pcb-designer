@@ -215,6 +215,15 @@ itself; isolation slots are internal copper-free slots (ticket 03/04/05).
 | USB-C (north edge) | x ≈10–19, y ≈71–80 | USB4085-GF-A, mouth at the north edge; CC resistors and PRTR5V0U2X ESD array immediately inside |
 | Radio zone (north-east) | Module x ≈86–104, y ≈60–80+, antenna end overhanging the north outline by ≈3–5 mm | ESP32-H2-WROOM-02C placed per Espressif guidance; **antenna keep-out: no copper or components in the antenna area** (module keep-out plus margin, approx. x 82–110, y 68–80 and beyond the edge at the antenna tip), and an enclosure assumption of **≥15 mm** clearance inside the housing at the antenna |
 
+Target stackup: **2 oz copper, 1.6 mm FR-4, 2 layers** (escalating to
+4 layers only if spacing/slot targets, conductor thermal targets, converter
+loops or USB routing cannot be met on 2 layers, with any escalation
+documented — ticket 05 owns that decision). Zone rectangles above are
+planning envelopes and may overlap at boundaries (e.g. the power-entry zone
+sits inside the west part of the field-zone rectangle, and the
+MEJ2S0505SC straddles the field/logic boundary); the creepage boundaries in
+the calculation checklist govern final placement.
+
 Mounting holes: **omitted in the provisional outline** (own decision,
 ticket 01). The south corners are occupied by terminals, the north-west by
 USB-C and the north-east by the antenna keep-out, so no corner is free
@@ -243,8 +252,9 @@ except where a datasheet limit is quoted directly.
    ticket 02** — plus LED/logic loads, ≈0.5 W class). Convert each rail at
    its converter efficiency at Vin = 5 V (worst case for input current,
    SEPIC) and Vin = 24 V. Include the 5 V-bus tolerance effect on relay
-   pull-in (≤3.75 V needed, ≥4.65 V available after driver drop — see item
-   10) and on max coil voltage (6.0 V limit vs bus high corner).
+   pull-in (≤3.75 V needed at the coil; bus low corner minus driver drops
+   must stay comfortably above it — see item 10) and on max coil voltage
+   (6.0 V limit vs bus high corner).
 2. **ADP3050ARZ-R7 SEPIC switch-current margin** — *ticket 02 (risk item).*
    Peak switch current in SEPIC ≈ Iout·(Vin+Vout)/Vin plus ripple
    allowance; at Vin = 5 V this is ≈2 × Iout. With the item-1 load

@@ -7,8 +7,8 @@
 **Status:** ready-for-agent
 
 - [x] KiCad project scaffold exists and passes ERC/DRC clean as an empty starter project
-- [x] Every subsystem has a baseline exact manufacturer part number verified against its datasheet: radio module, isolated DC-DC converter, comparators, isolators, voltage converters, USB-C connector, ESD/TVS devices, MOSFETs, relays, LEDs, screw terminals, and passives
-- [x] Relay baseline (Songle SRD-05VDC-SL-C class) exact variant availability and footprint confirmed, or a documented pin-compatible equivalent recorded
+- [x] Every subsystem has a baseline exact manufacturer part number verified against its datasheet: radio module, isolated DC-DC converter, comparators, isolators, voltage converters, USB-C connector, ESD/TVS devices, MOSFETs, relays, LEDs, screw terminals, and passives (passives: verified series baselines + example exact MPNs; value-specific suffixes and converter inductors assigned in ticket 02 — see README)
+- [x] Relay baseline (Songle SRD-05VDC-SL-C class) exact variant availability and footprint confirmed, or a documented pin-compatible equivalent recorded (availability + body/pin-grid dimensions recorded from datasheet-derived sources; official-drawing + physical-sample verification flagged in README for tickets 02/03)
 - [x] Footprint dimensions for all major parts recorded so the provisional outline and placement zones can be sized
 - [x] GPIO allocation recorded, respecting USB pins, UART0 pads, and BOOT strapping (GPIO9 not used as a general-purpose output)
 - [x] Placement-zone plan shows mains, low-voltage, field-side, and antenna areas with the settled edge topology (terminals on one long edge, USB-C and antenna on the opposite edge)
