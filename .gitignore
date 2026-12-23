@@ -1,0 +1,18 @@
+# Generated KiCad outputs (regenerate with scripts/export.sh / check.sh)
+projects/*/fab/
+projects/*/reports/
+
+# KiCad per-user / backup / lock files
+*.kicad_prl
+*.kicad_pcb-bak
+*.kicad_sch-bak
+*.kicad_pro-bak
+~*.kicad_sch
+#autosave#
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# OS noise
+.DS_Store
