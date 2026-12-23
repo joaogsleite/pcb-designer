@@ -419,6 +419,15 @@ Decisions taken in ticket 02 (no user input available):
   SBU2 (B8) pad removed (CC1 B.Cu track crosses its land; SBU unused in
   this USB2.0-only design).
 
+Placement deviation (ticket 02): the ESP32-H2 module sits at the east
+edge with antenna keep-out respected and silk-marked, but its east edge
+(≈102.5 mm) stops ≈7.5 mm short of the board edge (110 mm) rather than
+overhanging the outline as the ticket wording requires. Shifting the
+module ≈8 mm east is mechanical (all U4 manual routes use `P()` pad
+lookups) but needs re-verification of the dense U4-adjacent manual
+routes; deferred to the rev B hand-route pass with the DRC exceptions
+below.
+
 DRC exceptions (ticket 02 close-out state, ERC clean): DRC reports
 149 violations + 13 unconnected items, dominated by autorouter
 grid-quantisation artefacts: ~73 clearance (mostly 0.15 mm actual vs
