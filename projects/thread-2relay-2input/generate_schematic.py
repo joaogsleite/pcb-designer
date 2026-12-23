@@ -1,0 +1,805 @@
+#!/usr/bin/env python3
+"""Generate thread-2relay-2input.kicad_sch (ticket 02 tracer subset).
+
+Run with the system python3:  python3 generate_schematic.py
+(Uses only the stdlib; official KiCad symbol definitions are extracted from
+the installed KiCad share dir at generation time.)
+
+Design: single sheet, label-wired (short stubs + local labels per pin).
+Symbols with an official KiCad definition (R, C, L, LED, D, D_Schottky,
+D_Zener, SW_Push, Screw_Terminal_01x02/03, PWR_FLAG) are extracted verbatim
+from the installed libraries. Custom project symbols are defined here only
+where no suitable official symbol exists (TPS55340PWPR, TPS54331DR,
+LTC4412HVIS6, PRTR5V0U2X, USB4085-GF-A 16P, SRD-05VDC-SL-C, MSD1260-223MLD,
+IRF4905PBF / IRLML6244TRPBF whose official symbols' legacy pin numbering
+does not match the official footprints' pad numbering (TO-220 fp:
+G=1,D=2,S=3; SOT-23 fp: G=1,S=2,D=3), SMAJ24A, test points). The
+ESP32-H2-WROOM-02C symbol is Espressif's official definition, vendored in
+thread_lib/Espressif.kicad_sym (extracted from
+github.com/espressif/kicad-libraries). Pin numbers in custom symbols match
+the footprints used on the board. See README.md for the full netlist
+rationale and power budget.
+"""
+import copy
+import glob
+import os
+import sys
+import uuid
+
+NS = uuid.uuid5(uuid.NAMESPACE_URL, "thread-2relay-2input")
+ROOT_UUID = str(uuid.uuid5(NS, "sheet-root"))
+PROJ = "thread-2relay-2input"
+LOCAL_LIB = "thread-2relay-2input"   # project-local .pretty / .kicad_sym name
+
+
+def uid(key):
+    return str(uuid.uuid5(NS, key))
+
+
+# ---------------------------------------------------------------- S-expr ---
+def tokenize(text):
+    toks, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in " \t\r\n":
+            i += 1
+        elif c == "(":
+            toks.append("(")
+            i += 1
+        elif c == ")":
+            toks.append(")")
+            i += 1
+        elif c == '"':
+            j = i + 1
+            buf = []
+            while j < n:
+                if text[j] == "\\" and j + 1 < n:
+                    buf.append(text[j])
+                    buf.append(text[j + 1])
+                    j += 2
+                elif text[j] == '"':
+                    break
+                else:
+                    buf.append(text[j])
+                    j += 1
+            toks.append(("str", "".join(buf)))
+            i = j + 1
+        else:
+            j = i
+            while j < n and text[j] not in " \t\r\n()\"":
+                j += 1
+            toks.append(("atom", text[i:j]))
+            i = j
+    return toks
+
+
+def parse(text):
+    toks = tokenize(text)
+    pos = [0]
+
+    def parse_one():
+        t = toks[pos[0]]
+        pos[0] += 1
+        if t == "(":
+            out = []
+            while toks[pos[0]] != ")":
+                out.append(parse_one())
+            pos[0] += 1
+            return out
+        return t
+
+    return parse_one()
+
+
+def ser(node):
+    """Serialize an S-expr tree (lists; ('str',s)/('atom',s) leaves)."""
+    if isinstance(node, tuple):
+        kind, val = node
+        if kind == "str":
+            return '"' + val.replace('"', '\\"') + '"'
+        return val
+    return "(" + " ".join(ser(x) for x in node) + ")"
+
+
+def A(s):
+    return ("atom", str(s))
+
+
+def S(s):
+    return ("str", str(s))
+
+
+def find_child(node, head):
+    for ch in node:
+        if isinstance(ch, list) and ch and ch[0] == A(head):
+            return ch
+    return None
+
+
+def symbol_pins(node):
+    """[(number, name, type, x, y, rot)] for every pin in a symbol node."""
+    out = []
+
+    def walk(n):
+        if isinstance(n, list):
+            if n and n[0] == A("pin"):
+                at = find_child(n, "at")
+                nm = find_child(n, "name")
+                nu = find_child(n, "number")
+                out.append((nu[1][1], nm[1][1], n[1][1],
+                            float(at[1][1]), float(at[2][1]), float(at[3][1])))
+            for ch in n:
+                walk(ch)
+
+    walk(node)
+    return out
+
+
+def find_symbol_root(libpath, name):
+    with open(libpath) as f:
+        root = parse(f.read())
+    for ch in root:
+        if isinstance(ch, list) and len(ch) > 1 and ch[0] == A("symbol") \
+                and ch[1] == S(name):
+            return ch
+    raise SystemExit(f"symbol {name} not found in {libpath}")
+
+
+def share_dirs():
+    cands = []
+    env = os.environ.get("KICAD_SHARE")
+    if env:
+        cands.append(env)
+    interp = sys.executable
+    marker = "/Contents/Frameworks/"
+    if marker in interp:
+        cands.append(os.path.join(interp.split(marker)[0],
+                                  "Contents", "SharedSupport"))
+    cands += ["/Applications/KiCad/KiCad.app/Contents/SharedSupport",
+              "/usr/share/kicad", "/usr/local/share/kicad"]
+    for d in cands:
+        if os.path.isdir(os.path.join(d, "symbols")):
+            return d
+    for pat in ("/Volumes/*/KiCad/KiCad.app/Contents/SharedSupport",):
+        hits = glob.glob(pat)
+        if hits:
+            return hits[0]
+    raise SystemExit("KiCad share dir not found (symbols)")
+
+
+SHARE = share_dirs()
+LOCAL_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def official_symbol(libfile, name, lib_id):
+    path = os.path.join(SHARE, "symbols", libfile)
+    node = copy.deepcopy(find_symbol_root(path, name))
+    node[1] = S(lib_id)
+    return node
+
+
+def espressif_symbol(name):
+    path = os.path.join(LOCAL_DIR, "thread_lib", "Espressif.kicad_sym")
+    node = copy.deepcopy(find_symbol_root(path, name))
+    node[1] = S(f"Espressif:{name}")
+    return node
+
+
+# ------------------------------------------------------- custom symbols ----
+def pin_node(num, name, ptype, x, y, rot):
+    return [A("pin"), A(ptype), A("line"),
+            [A("at"), A(f"{x:.2f}"), A(f"{y:.2f}"), A(int(rot))],
+            [A("length"), A("2.54")],
+            [A("name"), S(name),
+             [A("effects"), [A("font"), [A("size"), A("1.27"), A("1.27")]]]],
+            [A("number"), S(num),
+             [A("effects"), [A("font"), [A("size"), A("1.27"), A("1.27")]]]]]
+
+
+def custom_symbol(lib_id, ref_prefix, pins, body, desc=""):
+    """pins: [(num,name,type,x,y,rot)] symbol coords (y up).
+    body: (x1,y1,x2,y2) rectangle in symbol coords."""
+    short = lib_id.split(":", 1)[1]
+    x1, y1, x2, y2 = body
+
+    def prop(name, val, px, py, hide=False):
+        eff = [A("effects"), [A("font"), [A("size"), A("1.27"), A("1.27")]]]
+        if hide:
+            eff.append([A("hide"), A("yes")])
+        return [A("property"), S(name), S(val),
+                [A("at"), A(f"{px:.2f}"), A(f"{py:.2f}"), A("0")],
+                eff]
+
+    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    top = [A("symbol"), S(lib_id),
+           [A("pin_names"), [A("offset"), A("1.016")]],
+           [A("exclude_from_sim"), A("no")],
+           [A("in_bom"), A("yes")],
+           [A("on_board"), A("yes")],
+           [A("in_pos_files"), A("yes")],
+           [A("duplicate_pin_numbers_are_jumpers"), A("no")],
+           prop("Reference", ref_prefix, cx, y2 + 1.27),
+           prop("Value", short, cx, y1 - 1.27),
+           prop("Footprint", "", cx, cy, hide=True),
+           prop("Datasheet", "", cx, cy, hide=True),
+           prop("Description", desc, cx, cy, hide=True),
+           [A("symbol"), S(short + "_0_1"),
+            [A("rectangle"),
+             [A("start"), A(f"{x1:.2f}"), A(f"{y1:.2f}")],
+             [A("end"), A(f"{x2:.2f}"), A(f"{y2:.2f}")],
+             [A("stroke"), [A("width"), A("0.254")], [A("type"), A("default")]],
+             [A("fill"), [A("type"), A("background")]]]],
+           [A("symbol"), S(short + "_1_1")] +
+           [pin_node(*p) for p in pins]]
+    return top
+
+
+def col_pins(left, right):
+    """Two-column pin layout. left/right: [(num,name,type)] top-to-bottom
+    in schematic view (symbol y down the page = decreasing symbol y)."""
+    pins = []
+    pitch = 2.54
+    n = max(len(left), len(right))
+
+    def ys(count):
+        h = (count - 1) * pitch / 2
+        return [h - i * pitch for i in range(count)]
+
+    for (num, nm, tp), y in zip(left, ys(len(left))):
+        pins.append((num, nm, tp, -7.62, y, 0))
+    for (num, nm, tp), y in zip(right, ys(len(right))):
+        pins.append((num, nm, tp, 7.62, y, 180))
+    h = (n - 1) * pitch / 2 + 2.54
+    return pins, (-10.16, -h, 10.16, h)
+
+
+def sym_tps55340():
+    pins, body = col_pins(
+        [("1", "SW", "power_out"), ("2", "SW", "passive"),
+         ("3", "VIN", "power_in"), ("4", "EN", "input"),
+         ("5", "SS", "input"), ("6", "SYNC", "input"),
+         ("7", "AGND", "power_in")],
+        [("8", "COMP", "output"), ("9", "FB", "input"),
+         ("10", "FREQ", "input"), ("11", "NC", "passive"),
+         ("12", "PGND", "power_in"), ("13", "PGND", "power_in"),
+         ("14", "PGND", "power_in"), ("15", "EP", "power_in")])
+    by = (body[0], body[1] - 1.27, body[2], body[3])
+    return custom_symbol("thread-2relay-2input:TPS55340PWP", "U",
+                         pins, by, "TI TPS55340 SEPIC/buck-boost, HTSSOP-14")
+
+
+def sym_tps54331():
+    pins, body = col_pins(
+        [("1", "BOOT", "passive"), ("2", "VIN", "power_in"),
+         ("3", "EN", "input"), ("4", "SS", "input")],
+        [("8", "PH", "power_out"), ("7", "GND", "power_in"),
+         ("6", "COMP", "output"), ("5", "VSENSE", "input")])
+    return custom_symbol("thread-2relay-2input:TPS54331DR", "U",
+                         pins, body, "TI TPS54331 3A buck, SOIC-8")
+
+
+def sym_ltc4412():
+    pins, body = col_pins(
+        [("1", "VIN", "power_in"), ("2", "GND", "power_in"),
+         ("3", "CTL", "input")],
+        [("6", "SENSE", "power_in"), ("5", "GATE", "output"),
+         ("4", "STAT", "passive")])
+    return custom_symbol("thread-2relay-2input:LTC4412HVIS6", "U",
+                         pins, body, "ADI LTC4412HV PowerPath controller "
+                         "(TSOT-23-6), primary=VIN auxiliary=SENSE")
+
+
+def sym_prtr():
+    pins, body = col_pins(
+        [("2", "IO1/D+", "bidirectional"), ("1", "GND", "power_in")],
+        [("3", "IO2/D-", "bidirectional"), ("4", "VCC", "power_in")])
+    return custom_symbol("thread-2relay-2input:PRTR5V0U2X", "U",
+                         pins, body, "Nexperia PRTR5V0U2X ESD array (SOT143B)")
+
+
+def sym_usb4085():
+    pins, body = col_pins(
+        [("A1", "GND", "power_in"), ("A4", "VBUS", "power_in"),
+         ("A5", "CC1", "bidirectional"), ("A6", "D+", "bidirectional"),
+         ("A7", "D-", "bidirectional"), ("A8", "SBU1", "passive"),
+         ("A9", "VBUS", "power_in"), ("A12", "GND", "power_in")],
+        [("B12", "GND", "power_in"), ("B9", "VBUS", "power_in"),
+         ("B8", "SBU2", "passive"), ("B7", "D+", "bidirectional"),
+         ("B6", "D-", "bidirectional"), ("B5", "CC2", "bidirectional"),
+         ("B4", "VBUS", "power_in"), ("B1", "GND", "power_in")])
+    pins = pins + [("SH", "SH", "passive", 0, body[1] - 2.54, 270)]
+    body = (body[0], body[1] - 5.08, body[2], body[3])
+    return custom_symbol("thread-2relay-2input:USB_C_Receptacle_GCT_USB4085",
+                         "J", pins, body,
+                         "GCT USB4085-GF-A USB-C receptacle (USB 2.0, 16P)")
+
+
+def sym_srd():
+    pins, body = col_pins(
+        [("5", "COIL_B", "passive"), ("1", "COM", "passive"),
+         ("2", "COIL_A", "passive")],
+        [("4", "NO", "passive"), ("3", "NC", "passive")])
+    return custom_symbol("thread-2relay-2input:SRD-05VDC-SL-C", "K",
+                         pins, body,
+                         "Songle SRD-05VDC-SL-C SPDT relay; "
+                         "1=COM 2=COIL 3=NC 4=NO 5=COIL")
+
+
+def sym_msd1260():
+    pins, body = col_pins(
+        [("1", "L1dot", "passive"), ("3", "L1", "passive")],
+        [("2", "L2dot", "passive"), ("4", "L2", "passive")])
+    return custom_symbol("thread-2relay-2input:MSD1260-223MLD", "L",
+                         pins, body,
+                         "Coilcraft MSD1260-223MLD coupled inductor 22uH; "
+                         "windings {1,3} {2,4}, dots 1&2")
+
+
+def sym_irf4905():
+    pins = [("1", "G", "input", -7.62, 0, 0),
+            ("2", "D", "passive", 0, 5.08, 90),
+            ("3", "S", "passive", 7.62, 0, 180)]
+    return custom_symbol("thread-2relay-2input:IRF4905PBF", "Q", pins,
+                         (-7.62, -3.81, 7.62, 5.08),
+                         "Infineon IRF4905PBF P-MOSFET TO-220; "
+                         "1=G 2=D 3=S (matches TO-220 footprint)")
+
+
+def sym_irlml6244():
+    pins = [("1", "G", "input", -7.62, 0, 0),
+            ("3", "D", "passive", 7.62, 0, 180),
+            ("2", "S", "passive", 0, -3.81, 270)]
+    return custom_symbol("thread-2relay-2input:IRLML6244TRPBF", "Q", pins,
+                         (-7.62, -3.81, 7.62, 3.81),
+                         "Infineon IRLML6244TRPBF N-MOSFET SOT-23; "
+                         "1=G 2=S 3=D (matches SOT-23 footprint)")
+
+
+def sym_smaj24a():
+    pins = [("1", "K", "passive", -3.81, 0, 0),
+            ("2", "A", "passive", 3.81, 0, 180)]
+    return custom_symbol("thread-2relay-2input:SMAJ24A", "D", pins,
+                         (-2.54, -1.905, 2.54, 1.905),
+                         "Littelfuse SMAJ24A TVS 24V 400W DO-214AC; "
+                         "1=K 2=A (matches D_SMA footprint)")
+
+
+def sym_testpoint():
+    pins = [("1", "TP", "passive", 0, -3.81, 270)]
+    return custom_symbol("thread-2relay-2input:Test_Point", "TP", pins,
+                         (-2.54, -2.54, 2.54, 2.54),
+                         "UART0 test pad (unpopulated)")
+
+
+CUSTOM = {
+    "thread-2relay-2input:TPS55340PWP": sym_tps55340,
+    "thread-2relay-2input:TPS54331DR": sym_tps54331,
+    "thread-2relay-2input:LTC4412HVIS6": sym_ltc4412,
+    "thread-2relay-2input:PRTR5V0U2X": sym_prtr,
+    "thread-2relay-2input:USB_C_Receptacle_GCT_USB4085": sym_usb4085,
+    "thread-2relay-2input:SRD-05VDC-SL-C": sym_srd,
+    "thread-2relay-2input:MSD1260-223MLD": sym_msd1260,
+    "thread-2relay-2input:IRF4905PBF": sym_irf4905,
+    "thread-2relay-2input:IRLML6244TRPBF": sym_irlml6244,
+    "thread-2relay-2input:SMAJ24A": sym_smaj24a,
+    "thread-2relay-2input:Test_Point": sym_testpoint,
+}
+
+OFFICIAL = {
+    "Device:R": ("Device.kicad_sym", "R"),
+    "Device:C": ("Device.kicad_sym", "C"),
+    "Device:L": ("Device.kicad_sym", "L"),
+    "Device:LED": ("Device.kicad_sym", "LED"),
+    "Device:D": ("Device.kicad_sym", "D"),
+    "Device:D_Schottky": ("Device.kicad_sym", "D_Schottky"),
+    "Device:D_Zener": ("Device.kicad_sym", "D_Zener"),
+    "Switch:SW_Push": ("Switch.kicad_sym", "SW_Push"),
+    "Connector:Screw_Terminal_01x02": ("Connector.kicad_sym",
+                                      "Screw_Terminal_01x02"),
+    "Connector:Screw_Terminal_01x03": ("Connector.kicad_sym",
+                                      "Screw_Terminal_01x03"),
+    "power:PWR_FLAG": ("power.kicad_sym", "PWR_FLAG"),
+}
+
+
+def lib_symbol(lib_id):
+    if lib_id in CUSTOM:
+        return CUSTOM[lib_id]()
+    if lib_id.startswith("Espressif:"):
+        return espressif_symbol(lib_id.split(":", 1)[1])
+    libfile, name = OFFICIAL[lib_id]
+    return official_symbol(libfile, name, lib_id)
+
+
+# ------------------------------------------------------------- components ---
+R1206 = "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+C0805 = "Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder"
+C1206 = "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder"
+LCL = LOCAL_LIB  # project-local library name
+
+# ref, lib_id, value, footprint, pos(x,y), {pin: net|NC}, datasheet
+COMP = [
+    ("J1", "Connector:Screw_Terminal_01x02", "MKDS 2,5/2-5,08",
+     f"{LCL}:TerminalBlock_Phoenix_MKDS25_2P_1x02_P5.08mm_Horizontal",
+     (40, 70), {"1": "VIN_RAW", "2": "GND"}, ""),
+    ("J2", "thread-2relay-2input:USB_C_Receptacle_GCT_USB4085",
+     "USB4085-GF-A", "Connector_USB:USB_C_Receptacle_GCT_USB4085", (55, 22),
+     {"A1": "GND", "A4": "USB_VBUS", "A5": "CC1", "A6": "USB_DP",
+      "A7": "USB_DM", "A8": "NC", "A9": "USB_VBUS", "A12": "GND",
+      "B1": "GND", "B4": "USB_VBUS", "B5": "CC2", "B6": "USB_DM",
+      "B7": "USB_DP", "B8": "NC", "B9": "USB_VBUS", "B12": "GND",
+      "SH": "GND"}, "https://gct.co/Files/Drawings/USB4085.pdf"),
+    ("J3", "Connector:Screw_Terminal_01x03", "MKDS 2,5/3-5,08",
+     f"{LCL}:TerminalBlock_Phoenix_MKDS25_3P_1x03_P5.08mm_Horizontal",
+     (345, 200), {"1": "K1_COM", "2": "K1_NO", "3": "K1_NC"}, ""),
+    ("U1", "thread-2relay-2input:LTC4412HVIS6", "LTC4412HVIS6#TRPBF",
+     "Package_TO_SOT_SMD:TSOT-23-6", (55, 125),
+     {"1": "VIN_P", "2": "GND", "3": "GND", "4": "STAT_N",
+      "5": "LTC_GATE", "6": "VBUS_IN"},
+     "https://www.analog.com/media/en/technical-documentation/data-sheets/ltc4412hvf.pdf"),
+    ("U2", "thread-2relay-2input:TPS55340PWP", "TPS55340PWPR",
+     "Package_SO:Texas_HTSSOP-14-1EP_4.4x5mm_P0.65mm_EP3.4x5mm_Mask3.155x3.255mm",
+     (170, 75),
+     {"1": "SEPIC_SW", "2": "SEPIC_SW", "3": "VBUS_IN", "4": "VBUS_IN",
+      "5": "SS5", "6": "GND", "7": "GND", "8": "COMP5", "9": "FB5",
+      "10": "FREQ5", "11": "GND", "12": "GND", "13": "GND", "14": "GND",
+      "15": "GND"},
+     "https://www.ti.com/lit/ds/symlink/tps55340.pdf"),
+    ("U3", "thread-2relay-2input:TPS54331DR", "TPS54331DR",
+     "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", (170, 180),
+     {"1": "TPS_BOOT", "2": "+5V", "3": "TPS_EN", "4": "TPS_SS",
+      "5": "TPS_FB", "6": "TPS_COMP", "7": "GND", "8": "TPS_PH"},
+     "https://www.ti.com/lit/ds/symlink/tps54331.pdf"),
+    ("U4", "Espressif:ESP32-H2-WROOM-02C", "ESP32-H2-WROOM-02C",
+     f"{LCL}:ESP32-H2-WROOM-02C", (300, 90),
+     {"1": "+3V3", "2": "MOD_EN", "3": "NC", "4": "NC", "5": "GPIO10",
+      "6": "NC", "7": "NC", "8": "MOD_BOOT", "9": "GND", "10": "NC",
+      "11": "NC", "12": "NC", "13": "GND", "14": "+3V3", "15": "NC",
+      "16": "NC", "17": "NC", "18": "NC", "19": "NC", "20": "GPIO25",
+      "21": "UART_RX", "22": "UART_TX", "23": "USB_DM", "24": "USB_DP",
+      "25": "NC", "26": "NC", "27": "NC", "28": "NC", "29": "GND"},
+     "https://www.espressif.com/sites/default/files/documentation/esp32-h2-wroom-02c_datasheet_en.pdf"),
+    ("U5", "thread-2relay-2input:PRTR5V0U2X", "PRTR5V0U2X,215",
+     "Package_TO_SOT_SMD:SOT-143_Handsoldering", (95, 22),
+     {"1": "GND", "2": "USB_DP", "3": "USB_DM", "4": "USB_VBUS"},
+     "https://assets.nexperia.com/documents/data-sheet/PRTR5V0U2X.pdf"),
+    ("Q1", "thread-2relay-2input:IRF4905PBF", "IRF4905PBF",
+     "Package_TO_SOT_THT:TO-220-3_Vertical", (60, 92),
+     {"1": "RP_G", "2": "VIN_P", "3": "VIN_RAW"}, ""),
+    ("Q2", "thread-2relay-2input:IRF4905PBF", "IRF4905PBF",
+     "Package_TO_SOT_THT:TO-220-3_Vertical", (95, 125),
+     {"1": "LTC_GATE", "2": "VIN_P", "3": "VBUS_IN"}, ""),
+    ("Q3", "thread-2relay-2input:IRF4905PBF", "IRF4905PBF",
+     "Package_TO_SOT_THT:TO-220-3_Vertical", (95, 100),
+     {"1": "STAT_N", "2": "USB_VBUS", "3": "VBUS_IN"}, ""),
+    ("Q4", "thread-2relay-2input:IRLML6244TRPBF", "IRLML6244TRPBF",
+     "Package_TO_SOT_SMD:SOT-23", (265, 185),
+     {"1": "STAT_N", "2": "DRV1_G", "3": "GPIO10"}, ""),
+    ("Q5", "thread-2relay-2input:IRLML6244TRPBF", "IRLML6244TRPBF",
+     "Package_TO_SOT_SMD:SOT-23", (265, 210),
+     {"1": "DRV1_G2", "2": "GND", "3": "COIL1_B"}, ""),
+    ("D1", "thread-2relay-2input:SMAJ24A", "SMAJ24A",
+     "Diode_SMD:D_SMA", (65, 70), {"1": "VIN_RAW", "2": "GND"},
+     "https://www.littelfuse.com/products/esd-and-surge-protection/tvs-diodes/smaj"),
+    ("D2", "Device:D_Zener", "BZX55C12",
+     "Diode_THT:D_DO-35_SOD27_P5.08mm_Vertical_CathodeUp", (85, 92),
+     {"1": "VIN_RAW", "2": "RP_G"}, ""),
+    ("D3", "Device:D_Zener", "BZX55C5V1",
+     "Diode_THT:D_DO-35_SOD27_P5.08mm_Vertical_CathodeUp", (125, 140),
+     {"1": "STAT_N", "2": "GND"}, ""),
+    ("D4", "Device:D_Schottky", "B340B", "Diode_SMD:D_SMB", (235, 75),
+     {"1": "+5V", "2": "SEPIC_CP"}, ""),
+    ("D5", "Device:D_Schottky", "B340A-13-F", "Diode_SMD:D_SMA", (200, 195),
+     {"1": "TPS_PH", "2": "GND"}, ""),
+    ("D6", "Device:D", "1N4007-E3/54",
+     "Diode_THT:D_DO-201AD_P5.08mm_Vertical_CathodeUp", (320, 225),
+     {"1": "+5V", "2": "COIL1_B"}, ""),
+    ("D7", "Device:LED", "LTL-1CHE", "LED_THT:LED_D3.0mm", (295, 245),
+     {"1": "COIL1_B", "2": "LED1_A"}, ""),
+    ("D8", "Device:LED", "LTL-1CHG", "LED_THT:LED_D3.0mm", (255, 140),
+     {"1": "GND", "2": "LED2_A"}, ""),
+    ("K1", "thread-2relay-2input:SRD-05VDC-SL-C", "SRD-05VDC-SL-C",
+     "Relay_THT:Relay_SPDT_SANYOU_SRD_Series_Form_C", (315, 200),
+     {"1": "K1_COM", "2": "COIL1_B", "3": "K1_NC", "4": "K1_NO",
+      "5": "+5V"}, ""),
+    ("L1", "thread-2relay-2input:MSD1260-223MLD", "MSD1260-223MLD",
+     f"{LCL}:L_Coilcraft_MSD1260-223MLD", (210, 75),
+     {"1": "SEPIC_SW", "2": "SEPIC_CP", "3": "VBUS_IN", "4": "GND"}, ""),
+    ("L2", "Device:L", "CDRH103-6R8", "Inductor_SMD:L_10.4x10.4_H4.8",
+     (200, 180), {"1": "TPS_PH", "2": "+3V3"}, ""),
+    ("SW1", "Switch:SW_Push", "B3F-1000",
+     "Button_Switch_THT:SW_TH_Tactile_Omron_B3F-100x", (255, 55),
+     {"1": "MOD_EN", "2": "GND"}, ""),
+    ("SW2", "Switch:SW_Push", "B3F-1000",
+     "Button_Switch_THT:SW_TH_Tactile_Omron_B3F-100x", (255, 80),
+     {"1": "MOD_BOOT", "2": "GND"}, ""),
+    ("TP1", "thread-2relay-2input:Test_Point", "UART0_RX",
+     "TestPoint:TestPoint_Pad_D2.0mm", (310, 175), {"1": "UART_RX"}, ""),
+    ("TP2", "thread-2relay-2input:Test_Point", "UART0_TX",
+     "TestPoint:TestPoint_Pad_D2.0mm", (330, 175), {"1": "UART_TX"}, ""),
+    ("TP3", "thread-2relay-2input:Test_Point", "GND",
+     "TestPoint:TestPoint_Pad_D2.0mm", (350, 175), {"1": "GND"}, ""),
+    ("R1", "Device:R", "100k", R1206, (85, 110),
+     {"1": "GND", "2": "RP_G"}, ""),
+    ("R2", "Device:R", "1M", R1206, (125, 105),
+     {"1": "VBUS_IN", "2": "STAT_N"}, ""),
+    ("R3", "Device:R", "30.9k", R1206, (205, 115),
+     {"1": "+5V", "2": "FB5"}, ""),
+    ("R4", "Device:R", "10k", R1206, (205, 130),
+     {"1": "FB5", "2": "GND"}, ""),
+    ("R5", "Device:R", "95.3k", R1206, (175, 120),
+     {"1": "FREQ5", "2": "GND"}, ""),
+    ("R6", "Device:R", "2.2k", R1206, (190, 140),
+     {"1": "COMP5", "2": "COMP5_RC"}, ""),
+    ("R7", "Device:R", "10k", R1206, (235, 165),
+     {"1": "+3V3", "2": "TPS_FB"}, ""),
+    ("R8", "Device:R", "3.24k", R1206, (235, 180),
+     {"1": "TPS_FB", "2": "GND"}, ""),
+    ("R9", "Device:R", "29.4k", R1206, (190, 215),
+     {"1": "TPS_COMP", "2": "TPS_COMP_RC"}, ""),
+    ("R10", "Device:R", "133k", R1206, (145, 220),
+     {"1": "+5V", "2": "TPS_EN"}, ""),
+    ("R11", "Device:R", "56.2k", R1206, (145, 235),
+     {"1": "TPS_EN", "2": "GND"}, ""),
+    ("R12", "Device:R", "10k", R1206, (270, 40),
+     {"1": "+3V3", "2": "MOD_EN"}, ""),
+    ("R13", "Device:R", "10k", R1206, (335, 55),
+     {"1": "+3V3", "2": "GPIO25"}, ""),
+    ("R14", "Device:R", "100", R1206, (282, 212),
+     {"1": "DRV1_G", "2": "DRV1_G2"}, ""),
+    ("R15", "Device:R", "10k", R1206, (282, 228),
+     {"1": "DRV1_G2", "2": "GND"}, ""),
+    ("R16", "Device:R", "330", R1206, (310, 245),
+     {"1": "+5V", "2": "LED1_A"}, ""),
+    ("R17", "Device:R", "470", R1206, (270, 140),
+     {"1": "+3V3", "2": "LED2_A"}, ""),
+    ("R18", "Device:R", "5.1k", R1206, (115, 40),
+     {"1": "CC1", "2": "GND"}, ""),
+    ("R19", "Device:R", "5.1k", R1206, (115, 55),
+     {"1": "CC2", "2": "GND"}, ""),
+    ("C1", "Device:C", "470uF",
+     "Capacitor_THT:CP_Radial_D16.0mm_P7.50mm", (135, 65),
+     {"1": "VBUS_IN", "2": "GND"}, ""),
+    ("C2", "Device:C", "2.2uF", C1206, (210, 100),
+     {"1": "SEPIC_SW", "2": "SEPIC_CP"}, ""),
+    ("C3", "Device:C", "10uF", C1206, (145, 60),
+     {"1": "VBUS_IN", "2": "GND"}, ""),
+    ("C4", "Device:C", "100nF", C0805, (145, 75),
+     {"1": "VBUS_IN", "2": "GND"}, ""),
+    ("C5", "Device:C", "22uF", C1206, (240, 60),
+     {"1": "+5V", "2": "GND"}, ""),
+    ("C6", "Device:C", "22uF", C1206, (240, 75),
+     {"1": "+5V", "2": "GND"}, ""),
+    ("C7", "Device:C", "100nF", C0805, (240, 90),
+     {"1": "+5V", "2": "GND"}, ""),
+    ("C8", "Device:C", "47nF", C0805, (150, 100),
+     {"1": "SS5", "2": "GND"}, ""),
+    ("C9", "Device:C", "100nF", C0805, (205, 140),
+     {"1": "COMP5_RC", "2": "GND"}, ""),
+    ("C10", "Device:C", "100pF", C0805, (190, 155),
+     {"1": "COMP5", "2": "GND"}, ""),
+    ("C11", "Device:C", "10uF", C1206, (140, 170),
+     {"1": "+5V", "2": "GND"}, ""),
+    ("C12", "Device:C", "100nF", C0805, (140, 185),
+     {"1": "+5V", "2": "GND"}, ""),
+    ("C13", "Device:C", "100nF", C0805, (180, 160),
+     {"1": "TPS_BOOT", "2": "TPS_PH"}, ""),
+    ("C14", "Device:C", "47uF", C1206, (210, 160),
+     {"1": "+3V3", "2": "GND"}, ""),
+    ("C15", "Device:C", "47uF", C1206, (210, 175),
+     {"1": "+3V3", "2": "GND"}, ""),
+    ("C16", "Device:C", "100nF", C0805, (210, 190),
+     {"1": "+3V3", "2": "GND"}, ""),
+    ("C17", "Device:C", "10nF", C0805, (155, 205),
+     {"1": "TPS_SS", "2": "GND"}, ""),
+    ("C18", "Device:C", "1000pF", C0805, (205, 215),
+     {"1": "TPS_COMP", "2": "TPS_COMP_RC"}, ""),
+    ("C19", "Device:C", "47pF", C0805, (190, 230),
+     {"1": "TPS_COMP", "2": "GND"}, ""),
+    ("C20", "Device:C", "10uF", C1206, (270, 125),
+     {"1": "+3V3", "2": "GND"}, ""),
+    ("C21", "Device:C", "100nF", C0805, (285, 125),
+     {"1": "+3V3", "2": "GND"}, ""),
+    ("C22", "Device:C", "1uF", C0805, (270, 70),
+     {"1": "MOD_EN", "2": "GND"}, ""),
+    ("C23", "Device:C", "10uF", C1206, (65, 42),
+     {"1": "USB_VBUS", "2": "GND"}, ""),
+    ("C24", "Device:C", "100nF", C0805, (75, 145),
+     {"1": "VIN_P", "2": "GND"}, ""),
+]
+
+PWR_FLAGS = [("+5V", (245, 45)), ("+3V3", (245, 150)), ("GND", (245, 165)),
+             ("VBUS_IN", (125, 55)), ("VIN_P", (125, 125)),
+             ("USB_VBUS", (110, 10))]
+
+TEXTS = [
+    ("POWER ENTRY + OR-ING (ticket 02)", 25, 30),
+    ("SEPIC 5V BUS - TPS55340", 140, 30),
+    ("3V3 BUCK - TPS54331", 140, 150),
+    ("ESP32-H2 + USB", 250, 25),
+    ("CHANNEL 1 (MAINS) + DRIVER", 250, 175),
+    ("label-wired single sheet; see README netlist", 25, 282),
+]
+
+
+def fmt(v):
+    r = round(float(v), 2)
+    return f"{r:.2f}".rstrip("0").rstrip(".") if "." in f"{r:.2f}" else str(r)
+
+
+def prop_node(name, val, x, y, hide):
+    eff = [A("effects"), [A("font"), [A("size"), A("1.27"), A("1.27")]]]
+    if hide:
+        eff.append([A("hide"), A("yes")])
+    return [A("property"), S(name), S(val),
+            [A("at"), A(fmt(x)), A(fmt(y)), A("0")], eff]
+
+
+def instance(ref, lib_id, value, fp, ds, x, y, pins, symnode, in_bom=True):
+    plist = symbol_pins(symnode)
+    xs = [p[3] for p in plist]
+    ys = [p[4] for p in plist]
+    top, bot = min(ys), max(ys)
+    node = [A("symbol"),
+            [A("lib_id"), S(lib_id)],
+            [A("at"), A(fmt(x)), A(fmt(y)), A("0")],
+            [A("unit"), A("1")],
+            [A("exclude_from_sim"), A("no")],
+            [A("in_bom"), A("yes" if in_bom else "no")],
+            [A("on_board"), A("yes")],
+            [A("dnp"), A("no")],
+            [A("uuid"), S(uid(f"sym:{ref}"))],
+            # symbol-space pin ymax (bot) maps to schematic y-bot (above);
+            # pin ymin (top) maps below. Reference above, Value below.
+            prop_node("Reference", ref, x, y - bot - 5.08, False),
+            prop_node("Value", value, x, y - top + 5.08, False),
+            prop_node("Footprint", fp, x, y, True),
+            prop_node("Datasheet", ds, x, y, True),
+            prop_node("Description", "", x, y, True)]
+    for num in sorted({p[0] for p in symbol_pins(symnode)},
+                      key=lambda s: (len(s), s)):
+        node.append([A("pin"), S(num), [A("uuid"), S(uid(f"pin:{ref}:{num}"))]])
+    node.append([A("instances"),
+                 [A("project"), S(PROJ),
+                  [A("path"), S("/" + ROOT_UUID),
+                   [A("reference"), S(ref)],
+                   [A("unit"), A("1")]]]])
+    return node
+
+
+def main():
+    # Portrait A3 (297 x 420): placements authored in landscape coords are
+    # transposed here (KiCad 10 rejects landscape paper override nodes).
+    def T(pos):
+        return (pos[1] + 15, pos[0] + 10)
+
+    COMP_T = [(r, l, v, f, T(p), n, d) for r, l, v, f, p, n, d in COMP]
+    libs = {}
+    for ref, lib_id, *_ in COMP:
+        if lib_id not in libs:
+            libs[lib_id] = lib_symbol(lib_id)
+    for net, _ in PWR_FLAGS:
+        if "power:PWR_FLAG" not in libs:
+            libs["power:PWR_FLAG"] = lib_symbol("power:PWR_FLAG")
+
+    pinmap = {}
+    for lib, node in libs.items():
+        m = {}
+        for p in symbol_pins(node):
+            # stacked pins ("9,13,29") share one physical pin point
+            for sub in p[0].split(","):
+                m[sub.strip().strip("[]")] = p
+        pinmap[lib] = m
+
+    # validate pin tables
+    for ref, lib_id, value, fp, pos, nets, ds in COMP_T:
+        have = set(pinmap[lib_id])
+        want = set(nets)
+        if have != want:
+            raise SystemExit(f"{ref} pin mismatch: symbol={sorted(have)} "
+                             f"table={sorted(want)} "
+                             f"missing={sorted(want-have)} extra={sorted(have-want)}")
+
+    out = []
+    out.append([A("paper"), S("A3")])
+    out.append([A("title_block"),
+                [A("title"), S(PROJ)],
+                [A("date"), S("2026-12-23")]])
+    out.append([A("lib_symbols")] + [libs[k] for k in sorted(libs)])
+
+    wires, labels, ncs = [], [], []
+
+    def stub_label(ref, num, x, y):
+        nx, ny, rot = pinmap_cur[num][3], pinmap_cur[num][4], pinmap_cur[num][5]
+        px, py = x + nx, y - ny
+        ax, ay = abs(nx), abs(ny)
+        if ax >= ay and ax > 0:
+            dx, dy = (1 if nx > 0 else -1), 0
+        elif ay > 0:
+            dx, dy = 0, (-1 if ny > 0 else 1)   # schematic y inverted
+        else:
+            dx, dy = 0, -1
+        ex, ey = px + dx * 2.54, py + dy * 2.54
+        wires.append([A("wire"),
+                      [A("pts"), [A("xy"), A(fmt(px)), A(fmt(py))],
+                       [A("xy"), A(fmt(ex)), A(fmt(ey))]],
+                      [A("stroke"), [A("width"), A("0")], [A("type"), A("solid")]],
+                      [A("uuid"), S(uid(f"wire:{ref}:{num}"))]])
+        return ex, ey, dx
+
+    for ref, lib_id, value, fp, (x, y), nets, ds in COMP_T:
+        pinmap_cur = pinmap[lib_id]
+        out.append(instance(ref, lib_id, value, fp, ds, x, y, nets,
+                            libs[lib_id]))
+        seen_pts = {}
+        for num, net in nets.items():
+            nx, ny = pinmap_cur[num][3], pinmap_cur[num][4]
+            px, py = x + nx, y - ny
+            ptkey = (round(px, 2), round(py, 2))
+            if ptkey in seen_pts:
+                if seen_pts[ptkey] != net:
+                    raise SystemExit(f"{ref}: stacked pins {num} net "
+                                     f"{net} != {seen_pts[ptkey]}")
+                continue
+            seen_pts[ptkey] = net
+            if net == "NC":
+                ncs.append([A("no_connect"),
+                            [A("at"), A(fmt(px)), A(fmt(py))],
+                            [A("uuid"), S(uid(f"nc:{ref}:{num}"))]])
+            else:
+                ex, ey, dx = stub_label(ref, num, x, y)
+                justify = "left" if dx >= 0 else "right"
+                labels.append([A("label"), S(net),
+                               [A("at"), A(fmt(ex)), A(fmt(ey)), A("0")],
+                               [A("effects"),
+                                [A("font"), [A("size"), A("1.27"), A("1.27")]],
+                                [A("justify"), A(justify), A("bottom")]],
+                               [A("uuid"), S(uid(f"lab:{ref}:{num}"))]])
+
+    pinmap_cur = pinmap["power:PWR_FLAG"]
+    for i, (net, pos) in enumerate(PWR_FLAGS):
+        x, y = T(pos)
+        ref = f"#PWR{i + 1:02d}"
+        out.append(instance(ref, "power:PWR_FLAG", net, "", "", x, y,
+                            {"1": net}, libs["power:PWR_FLAG"], in_bom=False))
+        ex, ey, dx = stub_label(ref, "1", x, y)
+        labels.append([A("label"), S(net),
+                       [A("at"), A(fmt(ex)), A(fmt(ey)), A("0")],
+                       [A("effects"),
+                        [A("font"), [A("size"), A("1.27"), A("1.27")]],
+                        [A("justify"), A("left" if dx >= 0 else "right"),
+                         A("bottom")]],
+                       [A("uuid"), S(uid(f"lab:{ref}:1"))]])
+
+    texts = []
+    for t, ox, oy in TEXTS:
+        x, y = T((ox, oy))
+        texts.append([A("text"), S(t),
+                      [A("exclude_from_sim"), A("no")],
+                      [A("at"), A(fmt(x)), A(fmt(y)), A("0")],
+                      [A("effects"),
+                       [A("font"), [A("size"), A("1.5"), A("1.5")]],
+                       [A("justify"), A("left"), A("bottom")]],
+                      [A("uuid"), S(uid(f"text:{t}"))]])
+
+    out += wires + labels + ncs + texts
+    out.append([A("sheet_instances"),
+                [A("path"), S("/"), [A("page"), S("1")]]])
+    out.append([A("embedded_fonts"), A("no")])
+
+    text = "(kicad_sch\n"
+    text += "\t(version 20250610)\n\t(generator \"eeschema\")\n"
+    text += "\t(generator_version \"10.0\")\n"
+    text += f'\t(uuid "{ROOT_UUID}")\n'
+    for node in out:
+        text += "\t" + ser(node) + "\n"
+    text += ")\n"
+
+    path = os.path.join(LOCAL_DIR, f"{PROJ}.kicad_sch")
+    with open(path, "w") as f:
+        f.write(text)
+    print(f"saved {path} ({len(COMP)} components, {len(libs)} lib symbols)")
+
+
+if __name__ == "__main__":
+    main()
