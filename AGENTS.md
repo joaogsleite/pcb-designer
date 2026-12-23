@@ -46,10 +46,22 @@ through `kicad-cli` and KiCad's bundled Python (`pcbnew`).
    KiCad share dir (macOS: app bundle `Contents/SharedSupport/…`; Linux:
    `/usr/share/kicad/…` — see `kicad_share_dir` in `scripts/lib.sh`) and are
    referenced by the global library tables. Don't vendor copies into projects
-   unless a project genuinely needs a custom library (then add it under the
-   project dir and reference it relatively).
+   unless a project genuinely needs a custom library (then add a verified copy
+   under the project dir and reference it relatively).
 7. **No MCP/live-GUI control** in this setup by design — if asked for it, see
    the "Deferred" note in `docs/agent-workflow.md` first.
+8. **Deliverables & validation**: A finished project delivers a complete,
+   manufacturable schematic and routed PCB under `projects/<name>/`; if it is
+   generated programmatically, keep the reproducible generation script in the
+   project; its BOM gives exact manufacturer part numbers. For non-trivial
+   boards, keep design notes in the project `README.md` documenting component
+   selection and datasheet references, applicable power, thermal, current and
+   isolation calculations, programming/recovery procedure, GPIO/interface
+   mapping, PCB dimensions and stackup, and applicable safety standards and
+   assumptions. Resolve all ERC/DRC violations or explicitly justify
+   exceptions; flag unmet requirements and unverified assumptions — never
+   silently downgrade a specification, and never claim safety or electrical
+   compliance from ERC/DRC alone.
 
 ## Handy commands
 
