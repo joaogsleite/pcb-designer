@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate thread-2relay-2input.kicad_sch (ticket 02 tracer subset).
+"""Generate thread-2relay-2input.kicad_sch (tickets 02-03).
 
 Run with the system python3:  python3 generate_schematic.py
 (Uses only the stdlib; official KiCad symbol definitions are extracted from
@@ -432,6 +432,9 @@ COMP = [
     ("J3", "Connector:Screw_Terminal_01x03", "MKDS 2,5/3-5,08",
      f"{LCL}:TerminalBlock_Phoenix_MKDS25_3P_1x03_P5.08mm_Horizontal",
      (345, 200), {"1": "K1_COM", "2": "K1_NO", "3": "K1_NC"}, ""),
+    ("J4", "Connector:Screw_Terminal_01x03", "MKDS 2,5/3-5,08",
+     f"{LCL}:TerminalBlock_Phoenix_MKDS25_3P_1x03_P5.08mm_Horizontal",
+     (345, 262), {"1": "K2_COM", "2": "K2_NO", "3": "K2_NC"}, ""),
     ("U1", "thread-2relay-2input:LTC4412HVIS6", "LTC4412HVIS6#TRPBF",
      "Package_TO_SOT_SMD:TSOT-23-6", (55, 125),
      {"1": "VIN_P", "2": "GND", "3": "GND", "4": "STAT_N",
@@ -453,7 +456,7 @@ COMP = [
     ("U4", "Espressif:ESP32-H2-WROOM-02C", "ESP32-H2-WROOM-02C",
      f"{LCL}:ESP32-H2-WROOM-02C", (300, 90),
      {"1": "+3V3", "2": "MOD_EN", "3": "NC", "4": "NC", "5": "GPIO10",
-      "6": "NC", "7": "NC", "8": "MOD_BOOT", "9": "GND", "10": "NC",
+      "6": "GPIO11", "7": "NC", "8": "MOD_BOOT", "9": "GND", "10": "NC",
       "11": "NC", "12": "NC", "13": "GND", "14": "+3V3", "15": "NC",
       "16": "NC", "17": "NC", "18": "NC", "19": "NC", "20": "GPIO25",
       "21": "UART_RX", "22": "UART_TX", "23": "USB_DM", "24": "USB_DP",
@@ -478,6 +481,12 @@ COMP = [
     ("Q5", "thread-2relay-2input:IRLML6244TRPBF", "IRLML6244TRPBF",
      "Package_TO_SOT_SMD:SOT-23", (265, 210),
      {"1": "DRV1_G2", "2": "GND", "3": "COIL1_B"}, ""),
+    ("Q6", "thread-2relay-2input:IRLML6244TRPBF", "IRLML6244TRPBF",
+     "Package_TO_SOT_SMD:SOT-23", (265, 240),
+     {"1": "STAT_N", "2": "DRV2_G", "3": "GPIO11"}, ""),
+    ("Q7", "thread-2relay-2input:IRLML6244TRPBF", "IRLML6244TRPBF",
+     "Package_TO_SOT_SMD:SOT-23", (265, 265),
+     {"1": "DRV2_G2", "2": "GND", "3": "COIL2_B"}, ""),
     ("D1", "thread-2relay-2input:SMAJ24A", "SMAJ24A",
      "Diode_SMD:D_SMA", (65, 70), {"1": "VIN_RAW", "2": "GND"},
      "https://www.littelfuse.com/products/esd-and-surge-protection/tvs-diodes/smaj"),
@@ -498,9 +507,18 @@ COMP = [
      {"1": "COIL1_B", "2": "LED1_A"}, ""),
     ("D8", "Device:LED", "LTL-1CHG", "LED_THT:LED_D3.0mm", (255, 140),
      {"1": "GND", "2": "LED2_A"}, ""),
+    ("D9", "Device:D", "1N4007-E3/54",
+     "Diode_THT:D_DO-201AD_P5.08mm_Vertical_CathodeUp", (320, 270),
+     {"1": "+5V", "2": "COIL2_B"}, ""),
+    ("D10", "Device:LED", "LTL-1CHE", "LED_THT:LED_D3.0mm", (295, 272),
+     {"1": "COIL2_B", "2": "LED2R_A"}, ""),
     ("K1", "thread-2relay-2input:SRD-05VDC-SL-C", "SRD-05VDC-SL-C",
      "Relay_THT:Relay_SPDT_SANYOU_SRD_Series_Form_C", (315, 200),
      {"1": "K1_COM", "2": "COIL1_B", "3": "K1_NC", "4": "K1_NO",
+      "5": "+5V"}, ""),
+    ("K2", "thread-2relay-2input:SRD-05VDC-SL-C", "SRD-05VDC-SL-C",
+     "Relay_THT:Relay_SPDT_SANYOU_SRD_Series_Form_C", (315, 262),
+     {"1": "K2_COM", "2": "COIL2_B", "3": "K2_NC", "4": "K2_NO",
       "5": "+5V"}, ""),
     ("L1", "thread-2relay-2input:MSD1260-223MLD", "MSD1260-223MLD",
      f"{LCL}:L_Coilcraft_MSD1260-223MLD", (210, 75),
@@ -557,6 +575,12 @@ COMP = [
      {"1": "CC1", "2": "GND"}, ""),
     ("R19", "Device:R", "5.1k", R1206, (115, 55),
      {"1": "CC2", "2": "GND"}, ""),
+    ("R20", "Device:R", "100", R1206, (282, 247),
+     {"1": "DRV2_G", "2": "DRV2_G2"}, ""),
+    ("R21", "Device:R", "10k", R1206, (282, 269),
+     {"1": "DRV2_G2", "2": "GND"}, ""),
+    ("R22", "Device:R", "330", R1206, (310, 272),
+     {"1": "+5V", "2": "LED2R_A"}, ""),
     ("C1", "Device:C", "470uF",
      "Capacitor_THT:CP_Radial_D16.0mm_P7.50mm", (135, 65),
      {"1": "VBUS_IN", "2": "GND"}, ""),
@@ -618,6 +642,7 @@ TEXTS = [
     ("3V3 BUCK - TPS54331", 140, 150),
     ("ESP32-H2 + USB", 250, 25),
     ("CHANNEL 1 (MAINS) + DRIVER", 250, 175),
+    ("CHANNEL 2 (MAINS) + DRIVER", 250, 232),
     ("label-wired single sheet; see README netlist", 25, 282),
 ]
 

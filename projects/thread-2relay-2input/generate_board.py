@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the thread-2relay-2input board (ticket 02 tracer subset).
+"""Generate the thread-2relay-2input board (tickets 02-03).
 
 Run with KiCad's bundled Python (see scripts/lib.sh find_bundled_python):
     source scripts/lib.sh
@@ -11,11 +11,13 @@ Board: 110 x 80 mm (provisional ticket-01 outline retained), 2 layers,
 Nets/values/footprints are imported from generate_schematic.py's COMP
 table (single source with the schematic); this script adds placements
 (bx east from west edge, by north from south edge; KiCad coords
-kx=10+bx, ky=90-by) and tracks/vias for the tracer subset: power entry +
+kx=10+bx, ky=90-by) and tracks/vias: power entry +
 OR-ing, TPS55340 SEPIC 5 V bus, TPS54331 3.3 V buck, ESP32-H2-WROOM-02C
 at the north-east edge (antenna overhanging the north outline), USB-C at
-the north-west edge, Mains Channel 1 (SRD relay + MKDS terminal) at the
-south-east. Mains Channel 2 and Field Input zones stay empty (silk marks).
+the north-west edge, and both Mains Channels (SRD relays + MKDS
+terminals on the south edge, drivers/flyback/LEDs in rows north of the
+relays, isolation slots under both relays). The Field Input zone stays
+empty (silk marks) for ticket 04.
 
 Routing (rewritten ticket-02 remediation): every copper feature is
 modelled with exact clearance geometry on a 0.1 mm grid. Per width
@@ -28,6 +30,9 @@ tracks/vias cannot clip foreign pads/tracks/vias or cross them.
 SMD pads get a validated escape stub (0.3 mm taper, exact
 segment-to-pad checks) before routing; GND SMD pads get stub+via.
 There is no relaxed fallback: if A* fails, generation stops loudly.
+Isolation slots (ticket 03) are Edge.Cuts segments stamped into every
+mask (copper edge clearance to the slot capsule), so the autorouter,
+stubs and GND pour all keep clear of them.
 """
 import importlib.util
 import heapq
@@ -129,26 +134,44 @@ LOCAL_PRETTY = os.path.join(HERE, "thread-2relay-2input.pretty")
 #   would overlap the shifted U4 east column (RX pad at bx 107.75).
 # - R12 moved east (80.5,74) -> (83.5,74): clears the SW1 courtyard
 #   overlap reported by DRC.
+# Ticket-03 placement changes:
+# - K2/J4 (Ch2) mirror K1/J3 in the reserved zone: K2 (60,24), J4 pin1
+#   (62,6.4); K1 moved east (87 -> 89) so both COM tracks can run
+#   5.5 mm west of their COM pads (coil-pad-to-COM-track >=5 mm) while
+#   keeping >=5 mm channel-to-channel to the other channel's NC copper.
+# - Both relay driver clusters move to rows north of the relays
+#   (y 34 south row / y 40 north row): the ticket-02 Ch1 cluster west of
+#   K1 occupied the K2 relay footprint. Q4/Q5/R14/R15/R16/D6/D7 are the
+#   relocated Ch1 parts; Q6/Q7/R20/R21/R22/D9/D10 are the Ch2 mirrors.
+#   Flyback diodes are horizontal (angle 0), LEDs vertical (270).
+# - C1 (470 uF bulk) moved (49,21) -> (12,40): its courtyard/body
+#   collided with K2 and blocked the west approach to the Ch2 zone;
+#   the west strip north of the power-entry zone is free (field-zone
+#   south-east area is untouched for ticket 04).
 PLACE = {
     "J1": (10, 6.4, 0), "J2": (5, 78.8, 0), "J3": (89, 6.4, 0),
+    "J4": (62, 6.4, 0),
     "U1": (30, 16, 0), "U2": (55, 50, 0), "U3": (45, 56, 0),
     "U4": (99, 73, 0), "U5": (18, 72, 0),
     "Q1": (12, 15, 0), "Q2": (28, 26, 0), "Q3": (24, 58, 0),
-    "Q4": (72, 22, 0), "Q5": (72, 15, 0),
+    "Q4": (94.5, 34, 0), "Q5": (105, 34, 0),
+    "Q6": (66.5, 34, 0), "Q7": (76.5, 34, 0),
     "D1": (22, 7, 0), "D2": (5, 19, 270), "D3": (35, 21, 270),
-    "D4": (76, 63.5, 0), "D5": (46, 49.8, 0), "D6": (80, 24, 270),
-    "D7": (72, 28, 0), "D8": (44, 35, 0),
-    "K1": (87, 24, 0), "L1": (66, 52, 0), "L2": (58, 68, 0),
+    "D4": (76, 63.5, 0), "D5": (46, 49.8, 0), "D6": (96, 40, 0),
+    "D7": (90, 40, 270), "D8": (44, 35, 0),
+    "D9": (72, 40, 0), "D10": (67, 40, 270),
+    "K1": (89, 24, 0), "K2": (60, 24, 0), "L1": (66, 52, 0), "L2": (58, 68, 0),
     "SW1": (72, 74.5, 0), "SW2": (32, 68, 0),
     "TP1": (96, 56, 0), "TP2": (99, 56, 0), "TP3": (93, 56, 0),
     "R1": (8, 22, 270), "R2": (39, 24, 0), "R3": (63, 43, 270),
     "R4": (63, 37.8, 270), "R5": (59, 40, 0), "R6": (59, 43, 0),
     "R7": (48.8, 43.5, 0), "R8": (49.5, 39.8, 270), "R9": (38.3, 44.5, 180),
     "R10": (35, 52, 270), "R11": (34, 46.5, 270), "R12": (83.5, 74, 270),
-    "R13": (105, 58.5, 0), "R14": (74, 18.5, 0), "R15": (75.5, 14, 270),
-    "R16": (82, 32, 0), "R17": (41, 38, 270), "R18": (17, 68, 0),
+    "R13": (105, 58.5, 0), "R14": (100, 34, 0), "R15": (84, 34, 0),
+    "R16": (89.5, 34, 0), "R17": (41, 38, 270), "R18": (17, 68, 0),
     "R19": (17, 65, 0),
-    "C1": (49, 21, 0), "C2": (69, 66.5, 0), "C3": (42, 45.5, 270),
+    "R20": (71.5, 34, 0), "R21": (54, 34, 0), "R22": (60, 34, 0),
+    "C1": (12, 40, 0), "C2": (69, 66.5, 0), "C3": (42, 45.5, 270),
     "C4": (44.8, 43.8, 270), "C5": (78, 57, 270), "C6": (78, 51, 270),
     "C7": (78, 45, 270), "C8": (54, 46.2, 0), "C9": (67, 43, 0),
     "C10": (54.2, 43.4, 0), "C11": (39.5, 61, 0), "C12": (40, 50.5, 0),
@@ -161,9 +184,34 @@ PLACE = {
 NET_WIDTH = {
     "GND": 0.4, "VIN_P": 0.5, "VIN_RAW": 0.8, "VBUS_IN": 0.8,
     "USB_VBUS": 0.8, "+5V": 0.8, "+3V3": 0.5, "SEPIC_SW": 0.8,
-    "SEPIC_CP": 0.5, "TPS_PH": 0.5,
+    "SEPIC_CP": 0.5, "TPS_PH": 0.5, "COIL1_B": 0.5, "COIL2_B": 0.5,
 }
-MAINS_NETS = ("K1_COM", "K1_NO", "K1_NC")
+MAINS_NETS = ("K1_COM", "K1_NO", "K1_NC", "K2_COM", "K2_NO", "K2_NC")
+# Isolation slots: 1.2 mm wide, 4.0 mm long, centred on each
+# COM-to-coil-pad midpoint and perpendicular to the COM-coil line, so
+# the slot breaks the direct surface path between Relay Common copper
+# and each coil pad (see README creepage discussion). Relay origins:
+# K2 (60,24), K1 (89,24); COM pad at the origin, coil pads at
+# (+1.95,-6.05) and (+1.95,+5.95) in board coords.
+SLOT_W = 1.2
+SLOT_HALF = SLOT_W / 2
+SLOT_HALF_LEN = 2.0
+RELAY_ORIGINS = (60.0, 89.0)
+
+
+def relay_slot_segs(ox, oy=24.0):
+    segs = []
+    for coil in ((ox + 1.95, oy - 6.05), (ox + 1.95, oy + 5.95)):
+        mx, my = (ox + coil[0]) / 2, (oy + coil[1]) / 2
+        vx, vy = coil[0] - ox, coil[1] - oy
+        ln = math.hypot(vx, vy)
+        px, py = vy / ln, -vx / ln
+        segs.append(((mx - px * SLOT_HALF_LEN, my - py * SLOT_HALF_LEN),
+                     (mx + px * SLOT_HALF_LEN, my + py * SLOT_HALF_LEN)))
+    return segs
+
+
+SLOT_SEGS = [s for ox in RELAY_ORIGINS for s in relay_slot_segs(ox)]
 # Antenna keep-out in board coords: the footprint's own keepout zone
 # (fp x -24..24, y -25..-4) at the shifted placement (bx 99 by 73):
 # bx 75..123, by 77..98 (clipped by the board in stamps).
@@ -225,6 +273,25 @@ def main():
         s.SetWidth(FromMM(0.1))
         s.SetLayer(pcbnew.Edge_Cuts)
         board.Add(s)
+
+    # ---- isolation slots (Edge.Cuts, under both relays). Each slot is
+    # a closed rectangle loop (SLOT_W wide along the centreline in
+    # SLOT_SEGS): a lone wide segment is not a closed outline shape
+    # and fails the board-outline check.
+    for a, b in SLOT_SEGS:
+        ux, uy = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(ux, uy)
+        px, py = -uy / ln * SLOT_HALF, ux / ln * SLOT_HALF
+        corners = [(a[0] + px, a[1] + py), (b[0] + px, b[1] + py),
+                   (b[0] - px, b[1] - py), (a[0] - px, a[1] - py)]
+        for i in range(4):
+            s = pcbnew.PCB_SHAPE(board)
+            s.SetShape(pcbnew.SHAPE_T_SEGMENT)
+            s.SetStart(V(*BK(*corners[i])))
+            s.SetEnd(V(*BK(*corners[(i + 1) % 4])))
+            s.SetWidth(FromMM(0.1))
+            s.SetLayer(pcbnew.Edge_Cuts)
+            board.Add(s)
 
     # ---- footprints
     fps = {}
@@ -434,6 +501,34 @@ def main():
     stamp_rect(via_mask, ANT_RECT[0], ANT_RECT[2], ANT_RECT[1],
                ANT_RECT[3], VIA_R + 0.15, EDGE_BIT)
 
+    # isolation slots: no copper within EDGE_CLR of the slot capsule
+    # on either layer (EDGE_BIT blocks every net, like the board edge)
+    for ci, cls in enumerate(CLASSES):
+        R = EDGE_CLR + cls / 2 + SLOT_HALF + MARGIN
+        for l in (LI_F, LI_B):
+            for a, b in SLOT_SEGS:
+                stamp_seg(masks[(ci, l)], a[0], a[1], b[0], b[1], R,
+                          EDGE_BIT)
+    Rv = EDGE_CLR + VIA_R + SLOT_HALF + MARGIN
+    for a, b in SLOT_SEGS:
+        stamp_seg(via_mask, a[0], a[1], b[0], b[1], Rv, EDGE_BIT)
+
+    # Coil-track keepouts west of each COM pad (between the slots):
+    # without this the autorouter threads COIL_B on B.Cu between the
+    # COM pad and the slot west ends (~0.6 mm to the COM pad). The
+    # manual coil trunks east of the slots (below) are the maximised
+    # route; this rect blocks the west shortcut on both layers.
+    for ox in RELAY_ORIGINS:
+        # west rect (above) and the symmetric east rect between the
+        # slot east ends (coil branches must not thread there either)
+        for kx0, kx1 in ((ox - 4.5, ox - 1.7), (ox + 2.5, ox + 7.0)):
+            ky0, ky1 = 19.5, 28.5
+            for ci, cls in enumerate(CLASSES):
+                for l in (LI_F, LI_B):
+                    stamp_rect(masks[(ci, l)], kx0, kx1, ky0, ky1,
+                               cls / 2 + 0.2, EDGE_BIT)
+            stamp_rect(via_mask, kx0, kx1, ky0, ky1, VIA_R + 0.2, EDGE_BIT)
+
     # stamp every pad (own bit; NC pads get the sentinel bit)
     for p in pads:
         bit = net_bit[p["net"]] if p["net"] else NC_BIT
@@ -541,6 +636,15 @@ def main():
                 return False
         return True
 
+    def seg_slot_ok(a, b, width):
+        """Exact check vs isolation slots: copper edge at least
+        EDGE_CLR from the slot capsule."""
+        req = EDGE_CLR + width / 2 + SLOT_HALF + 0.008
+        for (sa, sb) in SLOT_SEGS:
+            if seg_seg_dist(a, b, sa, sb) < req:
+                return False
+        return True
+
     def cell_mask_ok(cx, cy, bit, ci, layer):
         return (masks[(ci, layer)][cy * GW + cx] & ~bit) == 0
 
@@ -550,16 +654,43 @@ def main():
         for a, b in zip(pts, pts[1:]):
             mains.append((a, b, net_name, width))
             add_track(a, b, net_name, width, pcbnew.F_Cu)
-    mains_seg("K1_COM", [P("K1", "1"), (85.5, 24), (85.5, 6.4),
-                         P("J3", "1")], 2.0)
-    mains_seg("K1_NO", [P("K1", "4"), (97, 30), (97, 10)], 2.0)
-    mains_seg("K1_NO", [(97, 10), (96.5, 10), (96.5, 6.4),
-                        P("J3", "2")], 1.6)
-    mains_seg("K1_NC", [P("K1", "3"), (101.15, 10), P("J3", "3")], 2.0)
+    # All mains segments 2.2 mm (10 A sizing basis, see README thermal
+    # section); validated against foreign pads and isolation slots.
+    mains_seg("K1_COM", [P("K1", "1"), (83.5, 24), (83.5, 6.4),
+                         P("J3", "1")], 2.2)
+    mains_seg("K1_NO", [P("K1", "4"), (99, 30), (99, 10),
+                        (94.08, 10), P("J3", "2")], 2.2)
+    mains_seg("K1_NC", [P("K1", "3"), (103.15, 10), P("J3", "3")], 2.2)
+    mains_seg("K2_COM", [P("K2", "1"), (54.5, 24), (54.5, 6.4),
+                         P("J4", "1")], 2.2)
+    mains_seg("K2_NO", [P("K2", "4"), (70, 30), (70, 10),
+                        (67.08, 10), P("J4", "2")], 2.2)
+    mains_seg("K2_NC", [P("K2", "3"), (74.15, 10), P("J4", "3")], 2.2)
     for (a, b, nn, w) in mains:
         if not seg_foreign_pad_ok(a, b, nn, w):
-            print(f"WARNING mains seg {nn} {a}->{b} clips a foreign pad")
+            raise SystemExit(f"mains seg {nn} {a}->{b} clips a foreign pad")
+        if not seg_slot_ok(a, b, w):
+            raise SystemExit(f"mains seg {nn} {a}->{b} violates slot clearance")
         stamp_track(a, b, w, net_bit[nn], (LI_F,))
+
+    # Manual coil trunks on B.Cu: from each coil-B pad east between the
+    # coil and contact columns, then north to the driver row. This is
+    # the creepage-maximised coil route (east of the slots, >=3.4 mm
+    # to the nearest contact pads, >=4.3 mm south of the COM pad);
+    # the autorouter connects the driver/flyback/LED pads to it.
+    coil_trunks = []
+    def coil_trunk(net_name, pts, width=0.5):
+        for a, b in zip(pts, pts[1:]):
+            coil_trunks.append((a, b, net_name, width))
+            add_track(a, b, net_name, width, pcbnew.B_Cu)
+    coil_trunk("COIL2_B", [P("K2", "2"), (69, 17.95), (69, 32)])
+    coil_trunk("COIL1_B", [P("K1", "2"), (98, 17.95), (98, 32)])
+    for (a, b, nn, w) in coil_trunks:
+        if not seg_foreign_pad_ok(a, b, nn, w):
+            raise SystemExit(f"coil trunk {nn} {a}->{b} clips a foreign pad")
+        if not seg_slot_ok(a, b, w):
+            raise SystemExit(f"coil trunk {nn} {a}->{b} violates slot clearance")
+        stamp_track(a, b, w, net_bit[nn], (LI_B,))
 
     # ---- escape stubs -----------------------------------------------------
     # tips[pad_index] = {"cell": (cx,cy), "layer": int|None,
@@ -1091,12 +1222,14 @@ def main():
         raise SystemExit("GND zone fill failed")
 
     # ---- silkscreen ---------------------------------------------------------
-    def silk_text(text, bx, by, size=1.4):
+    def silk_text(text, bx, by, size=1.4, rot=0):
         t = pcbnew.PCB_TEXT(board)
         t.SetText(text)
         t.SetPosition(V(*BK(bx, by)))
         t.SetTextSize(V(size, size))
         t.SetLayer(pcbnew.F_SilkS)
+        if rot:
+            t.SetTextAngleDegrees(rot)
         board.Add(t)
 
     def silk_rect(bx1, by1, bx2, by2):
@@ -1110,16 +1243,24 @@ def main():
             s.SetLayer(pcbnew.F_SilkS)
             board.Add(s)
 
-    silk_text("thread-2relay-2input T02 tracer", 40, 76, 1.8)
+    silk_text("thread-2relay-2input T03", 40, 76, 1.8)
     silk_text("VIN 5-24V", 13, 13.2, 1.1)
-    silk_text("230V MAINS", 94, 14.2, 1.5)
-    silk_text("COM", 87, 13.2, 1.1)
-    silk_text("NO", 94.08, 13.2, 1.1)
-    silk_text("NC", 99.16, 13.2, 1.1)
-    silk_text("CH1", 87, 33.5, 1.4)
+    # Mains edge labelling: 230V MAINS vertical at the east edge (clear
+    # of the south terminal strip), COM/NO/NC per terminal pin, and the
+    # 7 A rating with mandatory external protection in the copper-free
+    # gap between each COM track and NO track (y 15 row).
+    silk_text("230V MAINS", 108.4, 24, 1.3, rot=90)
+    silk_text("COM", 89, 13.3, 1.0)
+    silk_text("NO", 94.08, 13.3, 1.0)
+    silk_text("NC", 99.16, 13.3, 1.0)
+    silk_text("COM", 62, 13.3, 1.0)
+    silk_text("NO", 67.08, 13.3, 1.0)
+    silk_text("NC", 72.16, 13.3, 1.0)
+    silk_text("7A EXT<=7A", 91, 15.0, 1.0)
+    silk_text("7A EXT<=7A", 62, 15.0, 1.0)
+    silk_text("CH1", 88, 44.5, 1.2)
+    silk_text("CH2", 72, 44.8, 1.2)
     silk_text("ANT KEEP-OUT", 83, 78.5, 1.2)
-    silk_rect(57, 2, 79, 34)
-    silk_text("CH2 T03", 68, 18, 1.4)
     silk_rect(27, 14, 44, 37)
     silk_text("FIELD T04", 35.5, 25, 1.2)
 
