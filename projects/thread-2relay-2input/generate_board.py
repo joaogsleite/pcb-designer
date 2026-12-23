@@ -644,6 +644,23 @@ def main():
                 return None
         return {"cell": tc, "tip": c, "layer": LI_B, "kind": "ep"}
 
+    def stamp_stub_corridor(p, tip_c, bit, layer):
+        """Reserve the 1.5 mm approach corridor beyond a stub tip so
+        later routing cannot stamp over this pad's escape lane.
+        Skipped when the corridor would leave the board (edge tips):
+        an off-board reservation only seals the edge channel other
+        pads need (e.g. U4 east column)."""
+        dx = tip_c[0] - p["bx"]
+        dy = tip_c[1] - p["by"]
+        norm = math.hypot(dx, dy)
+        if norm <= 1e-9:
+            return
+        ux, uy = dx / norm, dy / norm
+        ex = tip_c[0] + ux * 1.5
+        ey = tip_c[1] + uy * 1.5
+        if 0.4 <= ex <= 109.6 and 0.4 <= ey <= 79.6:
+            stamp_corridor(tip_c, (ex, ey), bit, layer)
+
     def emit_stub(p, idx, net_name, width, with_via):
         bit = net_bit[net_name]
         r = find_stub(p, net_name, width, need_via=with_via)
@@ -660,15 +677,7 @@ def main():
                           width, lay)
                 stamp_track((p["bx"], p["by"]), r["tip"], width, bit,
                             (layer,))
-                dx = r["tip"][0] - p["bx"]
-                dy = r["tip"][1] - p["by"]
-                norm = math.hypot(dx, dy)
-                if norm > 1e-9:
-                    ux, uy = dx / norm, dy / norm
-                    ex = r["tip"][0] + ux * 1.5
-                    ey = r["tip"][1] + uy * 1.5
-                    if 0.4 <= ex <= 109.6 and 0.4 <= ey <= 79.6:
-                        stamp_corridor(r["tip"], (ex, ey), bit, layer)
+                stamp_stub_corridor(p, r["tip"], bit, layer)
         if r is None:
             r = via_in_pad_tip(p, net_name)
             if r is None:
@@ -680,20 +689,7 @@ def main():
         elif not emitted:
             add_track((p["bx"], p["by"]), r["tip"], net_name, width, lay)
             stamp_track((p["bx"], p["by"]), r["tip"], width, bit, (layer,))
-            # Reserve the 1.5 mm approach corridor beyond the tip so
-            # later routing cannot stamp over this pad's escape lane.
-            # Skipped when the corridor would leave the board (edge
-            # tips): an off-board reservation only seals the edge
-            # channel other pads need (e.g. U4 east column).
-            dx = r["tip"][0] - p["bx"]
-            dy = r["tip"][1] - p["by"]
-            norm = math.hypot(dx, dy)
-            if norm > 1e-9:
-                ux, uy = dx / norm, dy / norm
-                ex = r["tip"][0] + ux * 1.5
-                ey = r["tip"][1] + uy * 1.5
-                if 0.4 <= ex <= 109.6 and 0.4 <= ey <= 79.6:
-                    stamp_corridor(r["tip"], (ex, ey), bit, layer)
+            stamp_stub_corridor(p, r["tip"], bit, layer)
             if with_via:
                 if via_mask[r["cell"][1] * GW + r["cell"][0]] & ~bit:
                     raise SystemExit(
@@ -756,15 +752,7 @@ def main():
                               0.3, lay)
                     stamp_track((p["bx"], p["by"]), stub["tip"], 0.3,
                                 bit, (lov,))
-                    dx = stub["tip"][0] - p["bx"]
-                    dy = stub["tip"][1] - p["by"]
-                    norm = math.hypot(dx, dy)
-                    if norm > 1e-9:
-                        ux, uy = dx / norm, dy / norm
-                        ex = stub["tip"][0] + ux * 1.5
-                        ey = stub["tip"][1] + uy * 1.5
-                        if 0.4 <= ex <= 109.6 and 0.4 <= ey <= 79.6:
-                            stamp_corridor(stub["tip"], (ex, ey), bit, lov)
+                    stamp_stub_corridor(p, stub["tip"], bit, lov)
                     stub["done"] = False
                     tips[idx] = stub
                     break
