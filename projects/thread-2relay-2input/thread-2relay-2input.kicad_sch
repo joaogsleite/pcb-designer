@@ -1,0 +1,16 @@
+(kicad_sch
+	(version 20250610)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "c6762436-0f69-4ce9-8a87-c3e2c0675b38")
+	(paper "A4")
+	(title_block
+		(title "thread-2relay-2input")
+		(date "2026-12-23")
+	)
+	(lib_symbols)
+	(sheet_instances
+		(path "/" (page "1"))
+	)
+	(embedded_fonts no)
+)
