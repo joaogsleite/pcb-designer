@@ -497,9 +497,9 @@ Placement (all inside the ticket-01 zones): K2 at (60,24), J4 pin 1 at
 VIN → Field Inputs (T04) → **Ch2 → Ch1** as planned); K1 moved
 87 → 89 east so both COM tracks can run 5.5 mm west of their COM pads
 while keeping channel-to-channel spacing (below). Both driver clusters
-sit in rows **north of the relays** (y 34 south row: pull-down, LED
-resistor, inhibit FET, gate resistor, driver FET east→west order per
-channel; y 40 north row: vertical LED and horizontal flyback diode).
+sit in rows **north of the relays** (y 34 south row, west→east per
+channel: pull-down, LED resistor, inhibit FET, gate resistor, driver
+FET; y 40 north row: vertical LED and horizontal flyback diode).
 This relocates the ticket-02 Ch1 cluster off the west side of K1,
 where it occupied the K2 relay footprint. C1 (470 µF bulk) moved
 (49,21) → (12,40): at its old spot its body/courtyard collided with
