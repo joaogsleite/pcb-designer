@@ -379,10 +379,14 @@ reinforced clearance table value (05).
 
 Scripted generation: `generate_schematic.py` emits the single-sheet
 schematic (label-wired) and holds the COMP net/pin/footprint table;
-`generate_board.py` imports that table, places footprints, pre-routes
-manual links in dense pockets, and finishes with a 0.25 mm grid A*
-autorouter (2 layers, escape stubs, tiered pad-owner grids). Reproduce
-with the bundled Python (see Verification below).
+`generate_board.py` imports that table, places footprints, and routes
+with an exact-geometry A* autorouter (ticket-02 remediation): 0.1 mm
+grid, per-width-class uint64 bitmask grids recording which nets' pads,
+tracks and vias lie within (0.2 mm design clearance + half widths +
+0.005 mm margin) of each cell centre, plus a via-placement mask.
+Validated escape stubs (0.3 mm taper) precede routing; there is no
+relaxed fallback — generation fails loudly if a net cannot route.
+Reproduce with the bundled Python (see Verification below).
 
 Power budget (drafted, close-out ticket to finalise): full-board 5 V bus
 design load ≈0.4 A at Vin = 5 V — relay coils 2 × 82.7 mA high corner,
@@ -415,32 +419,49 @@ Decisions taken in ticket 02 (no user input available):
   10 kΩ selects USB Serial/JTAG with default eFuses; EN pullup + RC +
   RESET button; BOOT = GPIO9 button to GND.
 - USB-C footprint: vendored official KiCad USB4085 footprint with signal
-  pads reduced 0.70 → 0.55 mm (0.30 mm pad gap at 0.85 pitch) and the NC
-  SBU2 (B8) pad removed (CC1 B.Cu track crosses its land; SBU unused in
-  this USB2.0-only design).
+  pads reduced 0.70 → 0.6 mm (0.25 mm pad gap at 0.85 pitch, 0.1 mm
+  annular ring) and the NC SBU2 (B8) pad removed (CC1 B.Cu track crosses
+  its land; SBU unused in this USB2.0-only design). (Remediation note:
+  the COMP entry originally referenced the official 0.7 mm-pad footprint
+  despite this decision, causing 0.15 mm pad-gap DRC violations; it now
+  references the vendored local footprint. Pad size 0.55 mm in the first
+  vendored cut gave a 0.075 mm annular ring below the 0.1 mm board-setup
+  minimum, hence 0.6 mm.)
 
-Placement deviation (ticket 02): the ESP32-H2 module sits at the east
-edge with antenna keep-out respected and silk-marked, but its east edge
-(≈102.5 mm) stops ≈7.5 mm short of the board edge (110 mm) rather than
-overhanging the outline as the ticket wording requires. Shifting the
-module ≈8 mm east is mechanical (all U4 manual routes use `P()` pad
-lookups) but needs re-verification of the dense U4-adjacent manual
-routes; deferred to the rev B hand-route pass with the DRC exceptions
-below.
+Placement (ticket 02 remediation): the ESP32-H2 module was shifted
+6 mm east (bx 93 → 99). Its east pad column then ends at bx 108.5,
+leaving a 1.5 mm routing channel to the east board edge; the antenna
+end overhangs the north outline by ≈3.6 mm (courtyard north edge
+by 83.6 vs board edge by 80). The ≈8 mm east shift suggested in the
+rev-A close-out is physically impossible: east pads would end at
+bx 110.5, off the board. The footprint's own antenna keep-out zone
+(fp x −24…24, y −25…−4 → board bx 75–110, by 77+) is stamped into
+the router masks and respected (no copper inside; DRC clean).
+Other remediation placement changes (all inside the ticket-01 zones):
+R12 (80.5,74) → (83.5,74) clears the SW1 courtyard overlap; R13
+(106,66) → (105,58.5) avoids overlap with the shifted U4 east column;
+D5 (47,49.8) → (46,49.8) opens the C12.2 GND escape pocket.
 
-DRC exceptions (ticket 02 close-out state, ERC clean): DRC reports
-149 violations + 13 unconnected items, dominated by autorouter
-grid-quantisation artefacts: ~73 clearance (mostly 0.15 mm actual vs
-0.2 mm design rule — at/below JLCPCB 6 mil capability, needs hand-route
-pass in rev B), ~32 shorting / ~30 crossing (via-annulus slivers and
-corner clips from 0.25 mm grid emission), 9 solder-mask bridges,
-4 starved thermals on the GND pour, 13 unconnected items (mostly GND
-pour-island fragments between stub vias). These are recorded here as
-explicit exceptions per the repo rule rather than claimed clean;
-rev B / hand-routing pass must clear shorts/crossings first (functional
-defects), then clearance. Unverified flags carried forward: SEPIC/TPS54331
-loop bench verification, SRD pin grid physical-sample check, MEJ2
-light-load output voltage, reinforced-clearance table value.
+DRC state (ticket 02 remediation, verified 2026-12-23): ERC 0
+violations, DRC 0 violations, 0 unconnected items
+(`scripts/check.sh projects/thread-2relay-2input` on the regenerated
+board, repeated on a second regeneration). The rev-A baseline was
+151 DRC violations + 13 unconnected. Root causes found and fixed in
+the generator: (1) manual pre-routes/vias emitted without clearance
+checks against pads and each other; (2) 0.25 mm-grid autorouter with
+first-wins owner stamps and a relaxed fallback emitting clipping and
+crossing tracks; (3) pad-rectangle axis swap double-counting the
+footprint rotation (`pad.GetOrientationDegrees()` is already
+absolute), transposing every 270° part's pads; (4) J2 COMP entry
+pointing at the official 0.7 mm-pad footprint instead of the vendored
+local one (0.15 mm pad gaps) — now the local footprint at 0.6 mm pads
+(0.25 mm gap, 0.1 mm annular ring); (5) GND stubs skipped on pads
+whose only via spots were sealed by unchecked manual routes.
+No circuit/netlist changes were needed beyond the J2 footprint
+reference. Unverified flags carried forward unchanged:
+SEPIC/TPS54331 loop bench verification, SRD pin grid physical-sample
+check, MEJ2 light-load output voltage, reinforced-clearance table
+value.
 
 ## Files
 
@@ -449,7 +470,7 @@ light-load output voltage, reinforced-clearance table value.
 - `thread-2relay-2input.kicad_sch` — schematic generated by
   `generate_schematic.py` (ERC-clean).
 - `thread-2relay-2input.kicad_pcb` — board generated by `generate_board.py`
-  (tracer subset inside the provisional outline; see DRC exceptions above).
+  (tracer subset inside the provisional outline; ERC/DRC clean, see above).
 - `generate_schematic.py` — schematic generator + COMP table (single source
   for nets/pins/footprints).
 - `generate_board.py` — reproducible board generation (bundled Python via
@@ -468,6 +489,13 @@ source scripts/lib.sh
 # ERC: Found 0 violations — PASS
 # DRC: Found 0 violations, 0 unconnected items — PASS
 ```
+
+Ticket-02 remediation re-verified the same commands after regenerating
+both the schematic and the board from a clean state, twice in a row:
+ERC 0, DRC 0 violations, 0 unconnected items on both runs (2026-12-23).
+The schematic generator runs with the system python3
+(`generate_schematic.py`); the board generator needs the bundled
+python3.9 that can import `pcbnew`.
 
 Environment note: in this agent session `kicad-cli` blocks at startup trying
 to read macOS TCC-protected folders (~/Documents, ~/Desktop, ~/Downloads

@@ -423,7 +423,7 @@ COMP = [
      f"{LCL}:TerminalBlock_Phoenix_MKDS25_2P_1x02_P5.08mm_Horizontal",
      (40, 70), {"1": "VIN_RAW", "2": "GND"}, ""),
     ("J2", "thread-2relay-2input:USB_C_Receptacle_GCT_USB4085",
-     "USB4085-GF-A", "Connector_USB:USB_C_Receptacle_GCT_USB4085", (55, 22),
+     "USB4085-GF-A", f"{LCL}:USB_C_Receptacle_GCT_USB4085", (55, 22),
      {"A1": "GND", "A4": "USB_VBUS", "A5": "CC1", "A6": "USB_DP",
       "A7": "USB_DM", "A8": "NC", "A9": "USB_VBUS", "A12": "GND",
       "B1": "GND", "B4": "USB_VBUS", "B5": "CC2", "B6": "USB_DM",

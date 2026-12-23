@@ -13,13 +13,19 @@
 - [x] Mains Channel 1 is complete: SRD relay, GPIO MOSFET driver with hardware pull-down (de-energised during boot/reset/programming), flyback protection, status LED lit only when energised, and a fixed 3-position screw-terminal block (Relay Common / NO / NC) labelled as mains
 - [x] Provisional rectangular outline and reserved zones for Mains Channel 2 and the Field Inputs are present so later slices place into a final geometry
 - [x] Scripted schematic generation and programmatic board generation both run reproducibly for this subset
-- [ ] ERC and DRC are clean with zero unconnected items for everything included in this slice
+- [x] ERC and DRC are clean with zero unconnected items for everything included in this slice
 - [x] Power-budget calculations for this subset (5 V and 24 V input) are drafted for the close-out ticket to finalise
 
 
-Note (ticket 02 close-out): ERC clean (0 violations). DRC not yet clean
-for this slice: 149 violations (mostly 0.15 mm clearance clips from the
-0.25 mm-grid autorouter emission, via-annulus slivers) + 13 unconnected
-items (mostly GND pour fragments) remain — see README "Ticket 02"
-DRC exceptions. Shorts/crossings must be cleared by hand-route pass in
-rev B before fab release.
+Note (ticket 02 remediation close-out, 2026-12-23): ERC 0 violations,
+DRC 0 violations, 0 unconnected items on the regenerated board
+(`scripts/check.sh projects/thread-2relay-2input`, verified twice).
+Baseline was 151 violations + 13 unconnected; cleared by rewriting
+the board generator's routing core (exact-geometry 0.1 mm A* with
+bitmask clearance grids), fixing the pad-orientation swap bug for
+270° parts, the J2 footprint reference/pad size, and the antenna
+placement (module shifted 6 mm east; +8 mm would put pads off-board).
+See README "Ticket 02 implementation" / DRC state. Carried flags
+unchanged: SEPIC/TPS54331 bench loop verification, SRD pin-grid
+physical-sample check, MEJ2 light-load voltage, reinforced-clearance
+table value (ticket 05).
