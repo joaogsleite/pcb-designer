@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the thread-2relay-2input board (tickets 02-04).
+"""Generate the thread-2relay-2input board (tickets 02-05).
 
 Run with KiCad's bundled Python (see scripts/lib.sh find_bundled_python):
     source scripts/lib.sh
@@ -7,7 +7,8 @@ Run with KiCad's bundled Python (see scripts/lib.sh find_bundled_python):
     ./scripts/check.sh projects/thread-2relay-2input
 
 Board: 110 x 80 mm (provisional ticket-01 outline retained), 2 layers,
-1.6 mm FR-4 target, GND pour on B.Cu plus an explicit GND track tree.
+1.6 mm FR-4 / 2 oz copper stackup (inserted explicitly after Save,
+ticket 05), GND pour on B.Cu plus an explicit GND track tree.
 Nets/values/footprints are imported from generate_schematic.py's COMP
 table (single source with the schematic); this script adds placements
 (bx east from west edge, by north from south edge; KiCad coords
@@ -433,7 +434,14 @@ MANUAL_LINKED_PAIRS = {
     ("GND", "D8", "1", "C11", "2"),
 
 }
-# Isolation slots: 1.2 mm wide, 4.0 mm long, centred on each
+# Isolation slots: 1.2 mm wide, 4.0 mm long (ticket 05 evaluated
+# lengthening to 6.0 mm to lift the COM-to-coil-pad surface path
+# over the 5.0 mm creepage target; reverted -- the longer slots
+# cascade through the bx 54-68 manual-link corridor (IN1/IN2/VIN_P/
+# LTC_GATE/COIL2_B links interact within ~1.2 mm windows) and every
+# fix regressed another validated link. Measured slot-path creepage
+# on the actual 3.0 x 3.0 mm pads is 4.44-4.51 mm; see README
+# Ticket 05 spacing table), centred on each
 # COM-to-coil-pad midpoint and perpendicular to the COM-coil line, so
 # the slot breaks the direct surface path between Relay Common copper
 # and each coil pad (see README creepage discussion). Relay origins:
@@ -1988,8 +1996,16 @@ def main():
     # by 12-64 (KiCad ky 26-78) is excluded from the GND pour so logic
     # pour copper cannot approach field-side copper there; GND pads
     # inside the notch connect via the explicit track tree instead.
+    # Ticket-05 mains exclusion: the south-east rectangle bx 53-110,
+    # by 0-37 (KiCad kx 63-119, ky 53-89) is also excluded, so the
+    # B.Cu GND pour stays >=5 mm (edge-to-edge, measured) from every
+    # mains through-hole pad (westmost mains pad edge bx 58.5, north
+    # edge by 31.5) instead of sitting at the 0.5 mm zone clearance
+    # under the relays/terminals. GND pads inside the exclusion
+    # connect via the explicit track tree (routed stubs + vias).
     for x, y in ((X0 + 1.0, Y0 + 1.0), (X1 - 1.0, Y0 + 1.0),
-                 (X1 - 1.0, Y1 - 1.0), (X0 + 1.0, Y1 - 1.0),
+                 (X1 - 1.0, 53.0), (63.0, 53.0), (63.0, Y1 - 1.0),
+                 (X0 + 1.0, Y1 - 1.0),
                  (X0 + 1.0, 78.0), (50.0, 78.0), (50.0, 26.0),
                  (X0 + 1.0, 26.0)):
         outline.Append(V(x, y))
@@ -2020,8 +2036,16 @@ def main():
             s.SetLayer(pcbnew.F_SilkS)
             board.Add(s)
 
-    silk_text("thread-2relay-2input T04", 40, 76, 1.8)
-    silk_text("VIN 5-24V", 13, 13.2, 1.1)
+    # Ticket-05 silk completion (audited against the T04 render:
+    # several labels were hidden under component bodies or sat on
+    # pads -- VIN text under Q1, IN1 on R26 pads, DRY on R26.1, title
+    # across SW2/C30/Q3). Positions below are in component-free
+    # strips verified by bounding-box checks vs pads/courtyards.
+    silk_text("thread-2relay-2input T05", 40, 78.6, 1.4)
+    # VIN polarity south of the terminal body (pins at bx 10 / 15.08):
+    # "+VIN..." leads on the pin-1 side, "-" sits under pin 2 (GND).
+    silk_text("+VIN 5-24V", 9.2, 1.6, 1.0)
+    silk_text("-", 15.08, 1.6, 1.2)
     # Mains edge labelling: 230V MAINS vertical at the east edge (clear
     # of the south terminal strip), COM/NO/NC per terminal pin, and the
     # 7 A rating with mandatory external protection in the copper-free
@@ -2035,21 +2059,59 @@ def main():
     silk_text("NC", 72.16, 13.3, 1.0)
     silk_text("7A EXT<=7A", 91, 15.0, 1.0)
     silk_text("7A EXT<=7A", 62, 15.0, 1.0)
-    silk_text("CH1", 88, 44.5, 1.2)
-    silk_text("CH2", 72, 44.8, 1.2)
+    silk_text("CH1 LED", 90, 44.5, 1.0)
+    silk_text("CH2 LED", 67.5, 44.6, 1.0)
     silk_text("ANT KEEP-OUT", 83, 78.5, 1.2)
-    # Field terminal + mode labelling (ticket 04): pin labels in the
-    # copper-free strip north of J5 (body north edge by 12.4), and the
-    # VOLT/DRY jumper modes beside J6 (jumper fitted = DRY).
-    silk_text("IN1", 30, 13.6, 1.0)
-    silk_text("FCOM", 35.08, 13.6, 1.0)
-    silk_text("IN2", 40.16, 13.6, 1.0)
-    silk_text("VOLT", 19, 17, 1.0)
-    silk_text("DRY", 27, 14, 1.0)
-    silk_text("MODE JP", 18, 12.2, 0.8)
+    # Field terminal labels moved to the strip south of J5 (ticket 05:
+    # the ticket-04 north row put IN1 on R26's pads and DRY on R26.1).
+    silk_text("IN1", 30, 1.6, 1.0)
+    silk_text("FCOM", 35.08, 1.6, 1.0)
+    silk_text("IN2", 40.16, 1.6, 1.0)
+    # VOLT/DRY mode labelling west of J6 (jumper fitted = DRY), with
+    # the jumper state spelled out (a bare VOLT/DRY pair read like a
+    # pin selector, which this 2-pin jumper is not).
+    silk_text("VOLT-OFF", 19.5, 17.5, 0.9)
+    silk_text("DRY-ON", 19.7, 15.9, 0.9)
+    # USB-C programming connector + manual-recovery switches + the
+    # functional LED identifiers (ticket 05 silk completion; LED
+    # and switch labels sit beside the parts, clear of their pads).
+    silk_text("USB-C PROG", 7.5, 72.4, 1.1)
+    silk_text("BOOT", 68.5, 68.0, 0.8)
+    silk_text("RESET", 53.4, 76.45, 1.0)
+    silk_text("IN1", 27.2, 67.19, 0.8, rot=90)
+    silk_text("PWR", 39.6, 67.19, 0.9)
+    silk_text("IN2", 44.4, 46.56, 0.9)
 
     out = os.path.join(HERE, "thread-2relay-2input.kicad_pcb")
     board.Save(out)
+    # Ticket-05 stackup: pcbnew.BOARD() applies KiCad's implicit
+    # default stackup and Save writes no (stackup ...) section, so
+    # the saved board carried no explicit copper weight (implicit
+    # 1 oz default) while every thermal/creepage calculation in the
+    # README assumes the 2 oz / 1.6 mm FR-4 design basis. Insert the
+    # explicit stackup (F.Cu/B.Cu 0.07 mm = 2 oz, FR-4 core 1.46 mm;
+    # copper+core = the 1.6 mm general thickness) into the setup so
+    # the board file itself records the fab stackup. Fails loudly if
+    # KiCad ever starts emitting a stackup section of its own.
+    txt = open(out).read()
+    if "(stackup" in txt:
+        raise SystemExit("board already has a stackup section; "
+                         "reconcile the ticket-05 insertion")
+    stackup = (
+        '(stackup\n'
+        '\t\t\t(layer "F.SilkS" (type "Top Silk Screen"))\n'
+        '\t\t\t(layer "F.Mask" (type "Top Solder Mask") (thickness 0.01))\n'
+        '\t\t\t(layer "F.Cu" (type "copper") (thickness 0.07))\n'
+        '\t\t\t(layer "dielectric 1" (type "core") (thickness 1.46) (material "FR4") (epoxy_fraction 0.5))\n'
+        '\t\t\t(layer "B.Cu" (type "copper") (thickness 0.07))\n'
+        '\t\t\t(layer "B.Mask" (type "Bottom Solder Mask") (thickness 0.01))\n'
+        '\t\t\t(layer "B.SilkS" (type "Bottom Silk Screen"))\n'
+        '\t\t)\n'
+        '\t\t')
+    if "(pcbplotparams" not in txt:
+        raise SystemExit("pcbplotparams anchor not found for stackup insertion")
+    txt = txt.replace("(pcbplotparams", stackup + "(pcbplotparams", 1)
+    open(out, "w").write(txt)
     print(f"saved {out}")
 
 

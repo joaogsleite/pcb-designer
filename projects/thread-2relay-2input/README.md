@@ -5,12 +5,18 @@ isolated digital inputs, intended for installation inside a user-supplied
 enclosure. Hardware only — no firmware (ESPHome configuration is written
 against the GPIO map below).
 
-**Status: ticket 03 (second Mains Channel) complete.** Tickets 01–02
-foundations, power/radio tracer core and Mains Channel 1 are in place;
-ticket 03 mirrors Mains Channel 1 into the reserved zone so both relay
-channels are complete and routed inside the provisional 110 × 80 mm
-outline, with isolation slots under both relays. The Field Input zone
-(west) stays empty for ticket 04. ERC/DRC are clean (see Verification).
+**Status: ticket 05 (board completion & routing integration)
+complete.** All subsystems (power, radio/programming, both Mains
+Channels, both Field Inputs) are placed and routed on the one board
+inside the provisional 110 × 80 mm outline with the settled edge
+topology; ERC/DRC are clean (see Verification). Ticket 05 closes the
+creepage/clearance table basis, records the final dimensions/stackup
+(explicit 2 oz / 1.6 mm stackup now in the board file), completes the
+silkscreen, excludes the GND pour from the mains zone, and measures
+every mains spacing boundary: several meet the reinforced targets
+(channel↔channel, pour↔mains), others fall short and are recorded
+precisely as deviation-register inputs (see Ticket 05 section) — no
+reinforced-compliance claim is made. Ticket 06 (close-out) remains.
 
 Original requirement source: `prompt.md`. Domain terms follow `GLOSSARY.md`
 (Field Input, Field Common, Mains Channel, Relay Common, Wetting Supply,
@@ -281,9 +287,11 @@ except where a datasheet limit is quoted directly.
    The enclosure must keep local air ≤55 °C or ratings derate; a full-load
    bench thermal check is a recommended builder test (ticket 06).
 4. **Creepage/clearance basis** — *ticket 03 records the channel-to-channel
-   and coil-to-contact actuals (Ticket 03 section); the reinforced
-   clearance table value and mains↔logic/field pour spacing close in
-   ticket 05.* Working voltage
+   and coil-to-contact actuals (Ticket 03 section); ticket 05 closes the
+   reinforced clearance table value and measures every boundary (Ticket 05
+   section): clearance target confirmed at 4.0 mm (conservative envelope,
+   see there), creepage 5.0 mm confirmed; several boundaries fall short
+   and are deviation-register inputs for ticket 06.* Working voltage
    250 Vrms, pollution degree 2, overvoltage category II, altitude ≤2000 m,
    material Group III worst case (PTI uncertified). IEC 62368-1 Table 17
    (PD2, 250 V, Group IIIa/IIIb) basic creepage = 2.5 mm → **reinforced
@@ -722,6 +730,191 @@ datasheet-measured grid), MEJ2 light-load output (ticket 04),
 reinforced-clearance table value and mains↔logic pour spacing
 (ticket 05).
 
+## Ticket 05 implementation (board completion & routing integration)
+
+Final integration audit of the completed board (tickets 01–04
+subsystems on one board, south edge VIN → Field Inputs → Ch2 → Ch1,
+north edge USB-C west + ESP32-H2 module east). No circuit,
+placement, netlist or routing changes were needed or made: track/via
+counts are unchanged (3631 segments, 675 vias) and the generator diff
+is pour outline + silkscreen + stackup insertion + comments only.
+Board changes in this ticket: (1) the B.Cu GND pour now excludes the
+south-east mains rectangle (below); (2) an explicit stackup section
+was found missing and inserted (below); (3) silkscreen defects found
+in the ticket-04 render were fixed (below). Everything else is
+measurement and recording.
+
+### Final dimensions and stackup (recorded for ticket 06)
+
+- Outline: **110.0 × 80.0 mm** rectangle (Edge.Cuts x 10–120,
+  y 10–90 in KiCad coords; generator constants), no outline slots.
+- Layers: **2** (F.Cu/B.Cu).
+- Stackup (now explicit in `thread-2relay-2input.kicad_pcb` setup):
+  F.Cu 0.07 mm + FR-4 core 1.46 mm + B.Cu 0.07 mm = **1.6 mm** board
+  thickness (solder masks 0.01 mm each). Copper is therefore
+  **2 oz** as the thermal calculations assume.
+- Audit finding: before this ticket the saved board had **no
+  `(stackup)` section at all** — `pcbnew.BOARD()` applies KiCad's
+  implicit default stackup (1 oz copper) and `Save` writes none, so
+  the board file did not record the 2 oz design basis its own
+  thermal/creepage calculations assume. The generator now inserts
+  the explicit stackup after `board.Save` (fails loudly if KiCad
+  ever emits one itself); verified by load/save round-trip (section
+  preserved) and by DRC staying clean. Fab ordering must still
+  specify 2 oz / 1.6 mm at upload (ticket 06 verifies the export).
+- Design rules in effect (Gerber job file, KiCad Default netclass;
+  `.kicad_pro` carries no overrides): pad/track clearance 0.2 mm,
+  min track 0.2 mm, zone (pour) clearance 0.5 mm, vias 0.8/0.4 mm.
+  No rule was relaxed in this ticket (`.kicad_pro` unchanged).
+
+### IEC 62368-1 spacing basis (ticket-01 provisional values resolved)
+
+Basis (unchanged): 250 VAC design voltage, pollution degree 2,
+overvoltage category II, altitude ≤2000 m, FR-4 material **Group III
+worst case** (PTI uncertified).
+
+- **Creepage:** IEC 62368-1 Table 17 (Table 18 in the 2nd-edition
+  numbering): at 250 Vrms, PD2, Group IIIa/IIIb, basic creepage is
+  **2.5 mm**; reinforced = 2 × basic = **5.0 mm**. (Cross-checked
+  against a 2nd-edition table reproduction: 250 V / PD2 / Group III
+  basic 2.5 mm; the 4.0 mm figure in that table is the PD3 column.)
+- **Clearance:** 250 V OVC II gives a 2500 Vpk mains transient.
+  Procedure 2 (Table 14) steps reinforced impulse up one tier to
+  4000 V → **3.0 mm** (PD2). Procedure 1 (Table 10) doubles the
+  basic 2500 V clearance (2.0 mm) → **4.0 mm** reinforced. Taking
+  the conservative envelope, the reinforced clearance target is
+  **≥4.0 mm** — exactly the ticket-01 provisional target, confirmed
+  rather than shrunk. Altitude factor 1.00 at ≤2000 m. Creepage
+  (5.0) ≥ clearance (4.0), so creepage governs.
+- **Slots:** Table O.1 dimension X for PD2 is 1.0 mm; the 1.2 mm
+  slots exceed X, so creepage follows the slot contour (around the
+  slot ends) while clearance is the line-of-sight distance.
+
+### Measured spacing (final board, scripted)
+
+Method: pcbnew read-back of the generated board — pads modelled
+circle-aware (MKDS Ø2.8 mm, relay contacts Ø3.0 mm, coil pins
+Ø2.5 mm circles; other pads as oriented rectangles), tracks/vias
+exact, B.Cu pour from its filled-polygon edges, layer-aware
+(same-surface pairs only); coil↔COM creepage by 0.05 mm grid
+shortest path around the slot rectangles pad-edge to pad-edge.
+Values are copper-edge to copper-edge minima per boundary.
+
+| Boundary | Measured (mm) | vs 5.0 creepage / 4.0 clearance |
+|---|---|---|
+| Mains Ch1 ↔ Mains Ch2 | **6.75** | PASS both |
+| GND pour (B.Cu) ↔ mains pads | **5.50** | PASS both (ticket-05 exclusion; was 0.5 zone clearance) |
+| MEJ2 barrier pads (logic↔field) | 5.92 | (see ticket 04; ≥5.0 class) |
+| K817P8 barrier pads (LED↔transistor) | 6.02 | (see ticket 04) |
+| Relay COM pad ↔ coil pad, direct | 3.25–3.35 | shortfall (component geometry) |
+| Relay COM pad ↔ coil pad, around slot (creepage) | **4.44–4.51** | shortfall ~0.5 vs 5.0 (slots lift path +1.19) |
+| Coil-net copper ↔ own relay contacts | 2.75 (Ch1) / 2.88 (Ch2) | shortfall |
+| Driver-cluster pads ↔ own NO pad | 1.30 (Ch1) / 1.25 (Ch2) | shortfall (placement proximity) |
+| Mains ↔ logic tracks/pads (excl. GND net & pour) | 0.211 | shortfall (DRC-class functional spacing) |
+| Mains ↔ GND tracks/vias | 0.250 | shortfall |
+| Mains ↔ field copper | 0.250 | shortfall |
+| Mains ↔ power-input/USB nets | 0.230 | shortfall |
+| GND pour ↔ field copper | 0.50 | zone clearance (field↔logic working ≤36 V; barrier parts above govern) |
+| Intra-channel COM/NO/NC mutual | 0.58 (Ch1) / 1.43 (Ch2) | same hazardous circuit, not a SELV barrier (recorded for completeness) |
+
+Honest verdict: **reinforced spacing is not met at board level** —
+and cannot be claimed regardless, since the relay component itself
+carries no reinforced rating (1500 VAC dielectric, ticket 01/03
+deviation). Ticket 05 maximises where low-risk (pour exclusion
+above; slots retained) and records the rest as deviation-register
+inputs for ticket 06. Lengthening the relay slots (4.0 → 6.0 mm)
+was evaluated to lift the slot-path creepage over 5.0 mm and
+**reverted**: the longer slot ends cascade through the congested
+bx 54–68 manual-link corridor (IN1/IN2/VIN_P/LTC_GATE/COIL2_B links
+interact within ~1.2 mm windows; every exact-checked fix regressed
+another validated link). The ticket-03 slot-path estimate
+(5.19–5.26 mm) used smaller assumed pad geometry; on the actual
+Ø3.0/2.5 mm pads the grid re-measurement is 4.44–4.51 mm (direct
+3.25–3.35 mm). Slot register (all 1.2 mm wide Edge.Cuts rectangles):
+relay slots ×4 at bx 58.89–63.06 / 87.89–92.06, by 19.79–22.16 and
+25.78–28.17 (4.0 mm long, rotated); MEJ2 slot bx 43.05–44.25,
+by 15.5–24.5; K817P8 slots bx 45.4–46.6, by 27–31 and 34–38.
+
+### Copper sizing, converter loops, layer count
+
+- Mains copper verified in the final layout: every K1/K2 COM/NO/NC
+  segment is **2.2 mm** wide on F.Cu (manual pad-to-pad runs,
+  terminal jogs included — no necks), **0 vias** on any mains net,
+  so no layer-transition bottleneck exists. The 2.2 mm sizing basis
+  stands (ticket 03 thermal estimate: ~10 K rise at 7 A, ~23 K at
+  10 A, 2 oz).
+- Converter loops: SEPIC (U2/L1) and TPS54331 (U3/L2) placements and
+  loop geometry are unchanged from tickets 02–04 (generator diff
+  touches no placements); no regression (DRC clean).
+- **2-layer verdict: target MET by evidence.** The board is 2-layer
+  and DRC-clean sustained (below) with compact converter loops and
+  clean USB routing; remaining spacing shortfalls are
+  component-placement-inherent (relay/driver geometry, ticket-03
+  honest limits), not layer-count-caused, so no 4-layer escalation
+  is justified.
+
+### Antenna keep-out / ground strategy audit
+
+Scripted check on the final board: **zero** non-module copper items
+in the keep-out rectangle bx 75–110, by 77–80, and **0/420** pour
+sample points inside it (the module footprint's own keepout zone
+plus the router stamps exclude tracks, vias and pour there).
+Module pads end at bx 108.5 (1.5 mm routing channel to the east
+edge, ticket 02); the antenna overhangs the north outline by
+3.6 mm (unchanged, documented deviation — pads cannot leave the
+board). Ground strategy near the module is the explicit GND track
+tree plus B.Cu pour outside the keep-out; nothing encroaches.
+
+### Silkscreen audit (render + bounding-box verified)
+
+Verified by top-view render (`kicad-cli pcb render`) and
+text-bounding-box vs pad/courtyard checks. Defects found in the
+ticket-04 silk and fixed in the generator: title across SW2/C30/Q3
+(→ north strip, "thread-2relay-2input T05"); "VIN 5-24V" hidden
+under Q1 (→ "+VIN 5-24V" + "−" south of J1 at the pin columns);
+IN1 on R26's pads and FCOM/IN2 north row (→ all three south of J5);
+DRY on R26.1 and bare VOLT/DRY pair reading like a pin selector
+(→ "VOLT-OFF"/"DRY-ON" west of J6, jumper state explicit);
+CH2 text touching L1.4 (→ "CH1 LED"/"CH2 LED"). Added: "USB-C
+PROG" at J2, "BOOT"/"RESET" at SW1/SW2, functional LED identifiers
+"IN1" (vertical, west of D19), "PWR" (east of D8), "IN2" (east of
+D20). Final state: every terminal labelled by function/polarity,
+"230V MAINS" + COM/NO/NC + "7A EXT<=7A" at both mains blocks,
+VOLT/DRY modes, all five LED functions identified. Two residual
+≤0.25 mm text-bbox/pad-edge slivers remain (IN1 label vs U9 pad
+edge, VOLT-OFF vs R46.2 pad edge; glyph strokes sit inside their
+bounding boxes, so physical contact is at most tangent) and
+footprint-internal silk bounding boxes touch own pads in 29
+vendor-outline cases (bounding-box upper bound, not segment-exact)
+ — recorded as manufacturing nits, not DRC items. Axial-part 3D
+models in the render overstate body coverage vs the physical
+footprints; pad/courtyard checks govern.
+
+### Mounting holes
+
+Re-assessed with measured corner candidates (Ø3.2 mm hole,
+edge-to-edge distances): SW (4,4): 1.01 mm to F-tracks → no.
+SE (106,4): 3.84 mm to J3 pads (< 5.0 creepage target), 1.84 mm to
+J3 courtyard, and a single corner hole is not a mounting pattern
+anyway → no. NW (4,76): inside J2 pads/courtyard → no. NE (106,76):
+inside U4 pads and the antenna keep-out → no. **Omission stands**
+(ticket-01 decision confirmed with measurements); no board resize
+or subsystem move was made to force holes in.
+
+### Verification (ticket 05)
+
+Three consecutive regenerate + check cycles on the final generator,
+each: **ERC Found 0 violations; DRC Found 0 violations, 0
+unconnected items** (`scripts/check.sh
+projects/thread-2relay-2input`, TCC wrapper per Verification note).
+Pour refill is deterministic across cycles (identical DRC-clean
+result; track/via counts unchanged at 3631/675). Gerber/drill
+export smoke-tested to a scratch directory only (rc 0; job file:
+2 layers, 1.6 mm, FR4 stackup) — fab export verification itself is
+ticket 06. Carried flags unchanged: SEPIC/TPS54331 bench-loop
+verification, SRD pin-grid physical-sample check, MEJ2 bleed-only
+output bench measurement, 4.85–5.15 V bus-window bench check.
+
 ## Files
 
 - `thread-2relay-2input.kicad_pro` — KiCad 10 project (scaffolded by
@@ -729,8 +922,9 @@ reinforced-clearance table value and mains↔logic pour spacing
 - `thread-2relay-2input.kicad_sch` — schematic generated by
   `generate_schematic.py` (ERC-clean).
 - `thread-2relay-2input.kicad_pcb` — board generated by `generate_board.py`
-  (both Mains Channels routed, isolation slots under both relays,
-  inside the provisional outline; ERC/DRC clean, see above).
+  (110 × 80 mm, 2 layers, explicit 2 oz/1.6 mm stackup, both Mains
+  Channels and both Field Inputs routed, isolation slots, GND pour
+  excluded from the mains zone; ERC/DRC clean, see above).
 - `generate_schematic.py` — schematic generator + COMP table (single source
   for nets/pins/footprints).
 - `generate_board.py` — reproducible board generation (bundled Python via
@@ -761,6 +955,15 @@ projects/thread-2relay-2input` after the final generator edit:
 **ERC Found 0 violations; DRC Found 0 violations, 0 unconnected
 items.** A second consecutive regeneration + check was run to confirm
 reproducibility of the clean result (see ticket-03 note).
+Ticket-05 close-out (2026-12-24) regenerated the board from the final
+generator (pour mains exclusion, explicit stackup, completed silk)
+and ran three consecutive regenerate + check cycles, each: **ERC
+Found 0 violations; DRC Found 0 violations, 0 unconnected items**
+(3631 segments / 675 vias every cycle). Spacing/silk/antenna audits
+were scripted pcbnew read-backs plus a top-view render (methods and
+numbers in the Ticket 05 section); gerber/drill export was
+smoke-tested to a scratch directory only.
+
 The schematic generator runs with the system python3
 (`generate_schematic.py`); the board generator needs the bundled
 python3.9 that can import `pcbnew`.
