@@ -451,7 +451,7 @@ divider Rtop 13 kΩ / Rbot 10 kΩ to FCOM; BAT54 clamp pair at INi_S to
 FV/FCOM. One dual LM393N (U7) serves both inputs; one CD74HC4053DR mux
 per input (U8/U9) selects the comparator reference side: VOLT (jumper
 off, DRY_EN low) compares the divided sense against VREF_V; DRY (jumper
-on, Sn high) compares the raw sense tap against VREF_D. Hysteresis
+on, DRY_EN high) compares the raw sense tap against VREF_D. Hysteresis
 Rh = 1 MΩ from comparator output to the comparator+ mux node. The
 open-collector output sinks the K817P8 LED (U10/U11) from FV; the
 phototransistor emitter-follower (collector +3V3, emitter → GPIO node,
@@ -623,9 +623,9 @@ Verification against the final board (scripted, ticket 06):
   87.89–92.06).
 - **Drill** (`fab/drill/`, Excellon + report): 792 plated holes total
   including **675 × Ø0.4 mm vias** (matching the board via count), and
-  4 × Ø0.6 mm routed slots (G85) in the drill file, with the remaining
-  slot rectangles cut from the Edge.Cuts profile gerber above. 0 unplated
-  holes.
+  4 × Ø0.6 mm routed slots (G85) in the drill file; all seven slot
+  rectangles also appear in the Edge.Cuts profile gerber above (the fab
+  mills the profile either way). 0 unplated holes.
 - **Gerber set** (`fab/gerbers/`): F.Cu, B.Cu, F/B Mask, F/B Paste,
   F/B Silkscreen (B-side silk/paste are empty stubs as built — placement
   is 126 top / 0 bottom), Edge_Cuts, plus non-manufacturing layers
