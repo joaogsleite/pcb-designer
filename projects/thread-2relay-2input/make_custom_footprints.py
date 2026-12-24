@@ -24,6 +24,16 @@ The ESP32-H2-WROOM-02C footprint in the same .pretty directory is a
 verbatim copy of Espressif's official footprint from
 github.com/espressif/kicad-libraries (footprints/Espressif.pretty/),
 vendored because the shipped KiCad libraries do not contain it.
+
+- MEJ2S0505SC_SIP: Murata MEJ2S0505SC isolated DC-DC (ticket 04). Pinout
+  and pitch from the Murata MEJ2 datasheet package drawing: single output,
+  pins 1=+Vin, 2=-Vin, 5=-Vout, 7=+Vout (pins 3, 4, 6 not fitted), all
+  pins on 2.54 mm pitch, body 19.65 x 9.8 mm. Origin at pin 1, pins along
+  +x at positions 1..7 (fitted positions only); body centred on the
+  pin-1..pin-7 span. Pad 1.7 mm / drill 1.0 mm for the 0.6 mm pin.
+  BUILDER CHECK: verify pin-1 end margin against a physical sample
+  before assembly (body end margins are centred on the pin span; the
+  datasheet drawing tolerates +-0.25 mm pin position).
 """
 import os
 import uuid
@@ -125,6 +135,36 @@ def msd1260_footprint():
     return name, s
 
 
+def mej2_footprint():
+    name = "MEJ2S0505SC_SIP"
+    s = f'(footprint "{name}"\n'
+    s += '\t(version 20260206)\n\t(generator "thread-2relay-2input")\n'
+    s += '\t(layer "F.Cu")\n'
+    s += '\t(descr "Murata MEJ2S0505SC isolated DC-DC converter SIP-7 (4 fitted pins: 1=+Vin 2=-Vin 5=-Vout 7=+Vout), body 19.65x9.8mm, pitch 2.54mm; custom from Murata MEJ2 datasheet package drawing. Origin at pin 1 (+x toward pin 7)")\n'
+    s += prop("Reference", "REF**", 7.62, 6.4, "F.SilkS")
+    s += prop("Value", name, 7.62, -6.4, "F.Fab")
+    s += prop("Datasheet", "~", 0, 0, "F.Fab", hide=True)
+    s += prop("Description", "", 0, 0, "F.Fab", hide=True)
+    s += '\t(attr through_hole)\n\t(duplicate_pad_numbers_are_jumpers no)\n'
+    s += rect(-2.2, -4.9, 17.44, 4.9, "F.SilkS")
+    s += rect(-2.2, -4.9, 17.44, 4.9, "F.Fab")
+    s += rect(-2.45, -5.15, 17.69, 5.15, "F.CrtYd", 0.05)
+    # pin-1 marker tick on the west end edge
+    s += (f'\t(fp_line\n\t\t(start -2.2 -1.0)\n\t\t(end -2.2 1.0)\n'
+          f'\t\t(stroke\n\t\t\t(width 0.5)\n\t\t\t(type solid)\n\t\t)\n'
+          f'\t\t(layer "F.SilkS")\n\t\t(uuid "{u()}")\n\t)\n')
+    for num, x in (("1", 0.0), ("2", 2.54), ("5", 10.16), ("7", 15.24)):
+        s += (f'\t(pad "{num}" thru_hole circle\n'
+              f'\t\t(at {x} 0)\n'
+              f'\t\t(size 1.7 1.7)\n'
+              f'\t\t(drill 1.0)\n'
+              f'\t\t(layers "*.Cu" "*.Mask")\n'
+              f'\t\t(uuid "{u()}")\n'
+              f'\t)\n')
+    s += '\t(embedded_fonts no)\n)\n'
+    return name, s
+
+
 def main():
     out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "thread-2relay-2input.pretty")
@@ -136,6 +176,11 @@ def main():
             f.write(text)
         print("wrote", path)
     name, text = msd1260_footprint()
+    path = os.path.join(out_dir, name + ".kicad_mod")
+    with open(path, "w") as f:
+        f.write(text)
+    print("wrote", path)
+    name, text = mej2_footprint()
     path = os.path.join(out_dir, name + ".kicad_mod")
     with open(path, "w") as f:
         f.write(text)

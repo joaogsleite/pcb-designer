@@ -1,0 +1,209 @@
+(footprint "MEJ2S0505SC_SIP"
+	(version 20260206)
+	(generator "thread-2relay-2input")
+	(layer "F.Cu")
+	(descr "Murata MEJ2S0505SC isolated DC-DC converter SIP-7 (4 fitted pins: 1=+Vin 2=-Vin 5=-Vout 7=+Vout), body 19.65x9.8mm, pitch 2.54mm; custom from Murata MEJ2 datasheet package drawing. Origin at pin 1 (+x toward pin 7)")
+	(property "Reference" "REF**"
+		(at 7.62 6.4 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1.0 1.0)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "MEJ2S0505SC_SIP"
+		(at 7.62 -6.4 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1.0 1.0)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" "~"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1.0 1.0)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1.0 1.0)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -2.2 -4.9)
+		(end 17.44 -4.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "5133bef2-f88e-4099-8b15-0a278369e2ca")
+	)
+	(fp_line
+		(start 17.44 -4.9)
+		(end 17.44 4.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "d901f744-2dcb-4f73-b91f-df60a1d66d3d")
+	)
+	(fp_line
+		(start 17.44 4.9)
+		(end -2.2 4.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "eccd7a3b-bd4c-4af5-b605-08797e0db477")
+	)
+	(fp_line
+		(start -2.2 4.9)
+		(end -2.2 -4.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "bee51755-2cbb-4605-9130-42c3dad6cc51")
+	)
+	(fp_line
+		(start -2.2 -4.9)
+		(end 17.44 -4.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "29009006-d189-4345-94b5-828cf3274f34")
+	)
+	(fp_line
+		(start 17.44 -4.9)
+		(end 17.44 4.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "3c58fa48-3dbb-4944-9939-7dbbabf5c371")
+	)
+	(fp_line
+		(start 17.44 4.9)
+		(end -2.2 4.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "3b5ea746-0608-4d8e-b35d-bace4dac9702")
+	)
+	(fp_line
+		(start -2.2 4.9)
+		(end -2.2 -4.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "87c12d15-773a-4ddd-9442-cc914a6c65af")
+	)
+	(fp_line
+		(start -2.45 -5.15)
+		(end 17.69 -5.15)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "22acb793-91a5-4feb-adf8-100b2f1f2280")
+	)
+	(fp_line
+		(start 17.69 -5.15)
+		(end 17.69 5.15)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "bdad8d46-4593-42bd-89ab-c83c3453c46a")
+	)
+	(fp_line
+		(start 17.69 5.15)
+		(end -2.45 5.15)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "aa380c0c-3238-4a8b-8af0-50a141d8cdb4")
+	)
+	(fp_line
+		(start -2.45 5.15)
+		(end -2.45 -5.15)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "d17c663c-eeae-4433-bfed-207846c48de8")
+	)
+	(fp_line
+		(start -2.2 -1.0)
+		(end -2.2 1.0)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "96372e26-51b9-4612-8863-71faa4cc9daa")
+	)
+	(pad "1" thru_hole circle
+		(at 0.0 0)
+		(size 1.7 1.7)
+		(drill 1.0)
+		(layers "*.Cu" "*.Mask")
+		(uuid "42e55032-5491-4925-a2d4-e4db7c0e0766")
+	)
+	(pad "2" thru_hole circle
+		(at 2.54 0)
+		(size 1.7 1.7)
+		(drill 1.0)
+		(layers "*.Cu" "*.Mask")
+		(uuid "d63bce2a-1e2b-44bb-bb40-6a54752c39b3")
+	)
+	(pad "5" thru_hole circle
+		(at 10.16 0)
+		(size 1.7 1.7)
+		(drill 1.0)
+		(layers "*.Cu" "*.Mask")
+		(uuid "f4066a73-c69b-487b-974a-9a352ae2a865")
+	)
+	(pad "7" thru_hole circle
+		(at 15.24 0)
+		(size 1.7 1.7)
+		(drill 1.0)
+		(layers "*.Cu" "*.Mask")
+		(uuid "f41bac29-2555-42ac-9a00-2341d5da1030")
+	)
+	(embedded_fonts no)
+)

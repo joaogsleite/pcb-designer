@@ -54,6 +54,12 @@ ticket are listed in the calculation checklist, not assumed here.
 | Isolated DC-DC (field-side supply) | Murata **MEJ2S0505SC** | Single 5 V/400 mA (2 W), input 4.5–5.5 V, load regulation typ 8.5 % / max 11 %, isolation test 5.2 kVDC for 1 s (production hi-pot), continuous barrier withstand 2.4 kVDC | SIP-7, 4 fitted pins (1, 2, 5, 7) at 2.54 mm; body 19.65 × 9.8 × 12.65 mm |
 | Field Input comparators (×1 dual chip = both inputs) | TI **LM393N/NOPB** | Dual comparator, supply 2–36 V (30 V recommended max), input offset max ±5 mV, input bias max 250 nA, open-collector output sink 16 mA typ, propagation ≈1.3 µs typ | PDIP-8 through-hole |
 | Field isolators (×2) | Vishay **K817P8** | Phototransistor optocoupler, DC isolation test voltage 5000 Vrms, CTR bin 8 = 130–260 % at IF = 5 mA | DIP-4 through-hole |
+| Mode muxes (×2, one per Field Input) | TI **CD74HC4053DR** | Triple 2-channel mux, Ron typ 45 Ω (design max 250 Ω used), ON leakage ≤1 µA | SOIC-16 |
+| Sense-node clamp diodes (×4, BAT54 pair per input) | onsemi **BAT54LT1G** | Dual series Schottky, 30 V | SOT-23 |
+| Wetting branch diodes (×2) | Vishay **1N4148** | 100 V switching diode, VF max 1.0 V at 10 mA, IR ≤25 nA (reverse-blocks miswire on the wetting branch) | DO-35 through-hole |
+| Jumper Schottky (FV → DRY_EN) | Vishay **1N5819-E3/54** | 40 V, 1 A Schottky; blocks back-feed into the FV rail when the board is unpowered | DO-41 through-hole |
+| Field-rail bleed / wetting resistors | Vishay **PR01000109100FA100** (91 Ω, 1 %) bleed; **PR01000103700FA100** (370 Ω, 1 %) ×4 wetting | PR01 series, 1 W axial; codes constructed per Vishay PR01 coding from verified distributor exemplars (PR01000103900JA100 / PR01000103000FA500 pattern) — re-verify suffixes before ordering | Axial through-hole |
+| Field-rail clamp zener | Nexperia **BZX55C6V2** | Vz 5.8–6.6 V bounds abnormal FV rise (MEJ2 outlet) | DO-35 through-hole |
 | 5 V bus buck-boost/SEPIC | Analog Devices **ADP3050ARZ-R7** (adjustable; tube-packaging equivalent ADP3050ARZ) | Configurable buck/buck-boost/SEPIC, integrated 1 A switch, input 3.6–30 V, peak input 60 V (100 ms), cycle-by-cycle current limiting | SOIC-8 narrow, 3.90 mm wide |
 | 3.3 V logic buck | TI **TPS54331DR** | Input 3.5–28 V, 3 A, 570 kHz, adjustable output from 0.8 V reference, cycle-by-cycle current limit | SOIC-8 (D), 4.90 × 6.0 mm |
 | USB-leg OR-ing controller | Analog Devices **LTC4412HVIS6#TRPBF** | PowerPath controller for external P-channel MOSFET, operating range 2.5–36 V (40 V max), STAT pin indicates auxiliary (USB) source present | TSOT-23-6 |
@@ -243,8 +249,7 @@ to be closed in the ticket named. No item below is claimed "proven" yet
 except where a datasheet limit is quoted directly.
 
 1. **Power budget (5 V and 24 V input, both relays energised)** — *closed
-   for both relays in ticket 03 (see Ticket 03 section); MEJ2 allowance
-   remains an allowance until ticket 04 closes the field-side load.*
+   for both relays in ticket 03 (see Ticket 03 section); MEJ2 field-side load closed in ticket 04 (see Ticket 04 section): ≤166 mA input at 4.85 V bus / 70 % efficiency, superseding the ≤45 mA allowance below.*
    Loads on the regulated 5 V bus: relay
    coils 2 × 71.4 mA nominal (Songle; budget at 5 V bus tolerance high
    corner too); MEJ2S0505SC input (field-side load: wetting 2 × 5 mA max
@@ -293,7 +298,7 @@ except where a datasheet limit is quoted directly.
    field↔logic (working voltage ≤≈36 V across the MEJ2S0505SC/K817P8
    barrier; component internal distances and a ≥3 mm layout target govern),
    terminal-to-terminal within/across groups.
-5. **Field Input VOLT Mode thresholds/hysteresis** — *ticket 04.* Guaranteed
+5. **Field Input VOLT Mode thresholds/hysteresis** — *closed in ticket 04 (see Ticket 04 section).* Guaranteed
    ON at ≥3.0 V and OFF at ≤1.0 V (stiff source, off-state leakage ≤10 µA
    assumption), divider impedance ≥100 kΩ per input. Worst-case inputs:
    LM393N offset ±5 mV max, bias ≤250 nA max, 1 % divider resistors
@@ -305,17 +310,17 @@ except where a datasheet limit is quoted directly.
    rising threshold ≤3.0 V guaranteed and the falling threshold ≥1.0 V
    guaranteed, with VOLT-mode loading from the Wetting Supply disconnected
    by the jumper.
-6. **Wetting current (DRY Mode)** — *ticket 04.* Nominal 5 mA through a
+6. **Wetting current (DRY Mode)** — *closed in ticket 04 (see Ticket 04 section).* Nominal 5 mA through a
    closed contact, guaranteed ≥3 mA and ≤8 mA over field-rail window and
    component tolerances, **excluding** LED/comparator branch currents
    (separate branches). Derive from the field-rail min/max corners
    (item 5) — the MEJ2 light-load output voltage is a required input
    (datasheet curves or bench measurement, ticket 04).
-7. **Loop resistance / leakage guarantees (DRY Mode)** — *ticket 04.*
+7. **Loop resistance / leakage guarantees (DRY Mode)** — *closed in ticket 04 (see Ticket 04 section).*
    Guaranteed active at ≤200 Ω loop resistance, guaranteed inactive with
    ≥10 kΩ leakage path. Convert to an input-node voltage window at the
    comparator and prove both corners with the item-5/6 networks.
-8. **Miswire survival (DRY Mode)** — *ticket 04.* Continuous −24 V to +30 V
+8. **Miswire survival (DRY Mode)** — *closed in ticket 04 (see Ticket 04 section).* Continuous −24 V to +30 V
    applied to a Field Input in DRY Mode, including with the board
    unpowered, with no damage and no back-feeding of the Wetting Supply.
    Prove worst-case voltage/current/power at every device in the protection
@@ -343,13 +348,103 @@ except where a datasheet limit is quoted directly.
 11. **Pulse capture** — comparator propagation ≈1.3 µs typ (LM393N) plus
     phototransistor optocoupler switching (µs class) ≪ 1 ms requirement; no
     hardware debounce by design (datasheet-bound, closed).
-12. **Isolation component evidence** — MEJ2S0505SC production hi-pot
+12. **Isolation component evidence** — *closed in ticket 04 (see Ticket 04 section).* MEJ2S0505SC production hi-pot
     5.2 kVDC/1 s vs continuous barrier withstand 2.4 kVDC (datasheet,
     non-safety barrier application); K817P8 DC isolation test 5000 Vrms.
     Both exceed the ≥1500 V dielectric-withstand evidence requirement with
     the production-test vs continuous-working-voltage distinction recorded;
     actual working voltage across each barrier in service ≤≈36 V
     (requirement: document at ticket 04/06).
+
+## Ticket 04 implementation (Field Inputs, VOLT + DRY)
+
+Topology per input (INi = IN1/IN2 terminal): terminal → Rprot 91 kΩ → sense
+tap INi_S → divider Rtop 13 kΩ / Rbot 10 kΩ to FCOM; BAT54 clamp pair at
+INi_S to FV/FCOM. One dual LM393N (U7) serves both inputs; one CD74HC4053DR
+mux per input (U8/U9) selects the comparator reference side: VOLT (jumper
+off, Sn low) compares the divided sense against VREF_V; DRY (jumper on,
+Sn high) compares the raw sense tap against VREF_D. Hysteresis Rh = 1 MΩ
+from comparator output to the comparator+ mux node. The open-collector
+output sinks the K817P8 LED (U10/U11) from FV, and the phototransistor
+emitter-follower (collector +3V3, emitter → GPIO node, 10 kΩ pulldown to
+GND) presents GPIO12 (IN1) / GPIO22 (IN2) active-HIGH, inactive-LOW in both
+modes — identical polarity, no mode-dependent inversion. Status LEDs
+(LTL-1CHG) are field-powered branches from FV to the comparator output
+(1 kΩ), loading only FV, never the external signal.
+
+Field rail: MEJ2S0505SC output FV (pin 7) / FCOM (pin 5). A 91 Ω PR01 1 W
+bleed across FV/FCOM guarantees ≥10 % MEJ2 load (≥40 mA): worst-case minimum
+load is 47.9 mA at FV = 4.35 V, so the ticket-01 light-load flag is resolved
+by design (bench measurement of the bleed-only output voltage is still
+carried to ticket 06). FV design window [4.35, 5.65] V (load regulation
+max 11 % + line 1.2 % + ripple); BZX55C6V2 bounds abnormal rise (~5.8–6.6 V).
+References derive from FV: VREF_V = 47 kΩ/1.6 kΩ divider (≈0.174 V at
+FV = 5 V), VREF_D = 47 kΩ/4.64 kΩ (≈0.449 V at FV = 5 V).
+
+Worst-case calculations (1 % resistors, LM393 Vos ±9 mV over temperature,
+Ibias ±250 nA, mux Ron ≤250 Ω, mux leakage ±1 µA, FV corners 4.35/5.65 V;
+script iterated to passing margins):
+
+- VOLT: Zin,min = 112.9 kΩ (≥100 kΩ in both modes; the wetting branch is
+  jumper-disconnected in VOLT and contributes only PN-diode nA leakage).
+  T_rise,max = 2.62 V < 3.0 V guaranteed ON; T_fall,min = 1.36 V at FV low,
+  above both 1.0 V guaranteed OFF and the 10 µA × Zin,min = 1.13 V bound.
+  At 24 V the divided sense is 1.97–2.14 V against a worst-case common-mode
+  limit of 2.35 V at FV = 4.35 V (0.21 V margin).
+- Wetting (DRY only, JMP_A → 1N5819 → DRY_EN, 1 kΩ pulldown; per input
+  1N4148 → 2 × 370 Ω PR01 in series → terminal): Imin = 3.06 mA (FV low,
+  200 Ω loop at max drops), Imax = 6.58 mA (FV high, zero loop), Inom =
+  5.27 mA — inside [3, 8] mA excluding LED/comparator branches (separate
+  branches from FV).
+- DRY guarantees: closed contact at 200 Ω loop stays active with ≥158 mV
+  worst-case margin (both FV corners); 10 kΩ leakage stays inactive with
+  ≥100 mV margin (FV low) / 267 mV (FV high); open input inactive with
+  ≥273 mV margin, all after stacked Vos/Ibias/mux-leakage errors.
+- Miswire (continuous, DRY): +30 V powered/unpowered — sense current
+  clamped to ≈0 (BAT54 pair), Rprot dissipation ≤9.8 mW, wetting diode
+  reverse 24.8 V powered / 30.4 V unpowered (1N4148 100 V rated, ~25 nA).
+  −24 V powered — wetting branch forward ≈38.6 mA, ≈0.55 W in each 370 Ω
+  PR01 1 W part, ≈52 mW in the diode; sense path clamped (≈6 mW in Rprot).
+  −24 V unpowered — ≈13.3 mA via the 1 kΩ DRY_EN pulldown (≈66 mW per
+  wetting resistor); the jumper Schottky isolates FV, so no back-feed into
+  the MEJ2 output stage. Clamp/FV-rail currents are absorbed by the 91 Ω
+  bleed plus the 6.2 V zener.
+- FV load budget: max field load ≈100 mA at FV high (bleed 62.7 mA + wetting
+  2 × 6.6 mA + opto LEDs + status LEDs + misc); MEJ2 input ≤166 mA at
+  4.85 V bus / 70 % efficiency — this supersedes the ticket-01 45 mA MEJ2
+  allowance in checklist item 1.
+
+Barrier evidence (measured on the generated board): MEJ2 logic pins 1/2 to
+field pins 5/7 pad-edge minimum 5.92 mm, with the 1.2 mm isolation slot
+(x 43.05–44.25) on the direct path (creepage pin2→slot 2.36 mm + slot width
+1.2 mm + slot→pin5 2.36 mm ≈ 5.9 mm, path around slot ends longer). K817P8
+LED-to-phototransistor pad-edge minimum 6.02 mm, slot (x 45.4–46.6) on the
+direct path (≈6.0 mm creepage). Dielectric evidence: MEJ2S0505SC production
+hi-pot 5.2 kVDC/1 s, continuous barrier withstand 2.4 kVDC (non-safety
+barrier); K817P8 DC isolation test 5000 Vrms — both ≥1500 V dielectric
+withstanding the requirement, with test withstand distinguished from the
+in-service working voltage across each barrier (≤≈36 V: FV window plus
+comparator/mux absolute-maximum bounds). Terminals IN1/FCOM/IN2 (J5) sit on
+the south edge west of the field/mains gap (x 45–57) with silkscreen
+labelling; the VOLT/DRY jumper (J6) is by the field terminals.
+
+Verification status (honest): schematic ERC is clean (0 violations). Board
+DRC is **not yet clean**: 316 violations remain on the final check run
+(tracks crossing 104, clearance 55, shorting items 70, courtyard overlaps
+61, PTH-in-courtyard 11, copper edge clearance 8, solder-mask bridges 7),
+with 0 unconnected items. (KiCad zone-fill slivers make the exact count
+vary by ±15 between check runs; track geometry itself is deterministic —
+two consecutive generations produce identical track sets.)
+The remaining items concentrate in the dense west field pocket (manual
+trunk crossings from the ticket-04 placement constraints) and courtyard
+overlaps from placement moves; they are carried as explicit exceptions to
+be closed by continued placement/trunk iterations, not claimed as passed.
+Generation is reproducible from `generate_board.py` +
+`generate_schematic.py`; routing uses A* over stamped pads/stubs plus
+force-flagged manual links only for sealed stub-tip pockets (see the
+KEEP_MANUAL/FORCE_PAIRS note in the generator). MEJ2 light-load flag:
+resolved by the 91 Ω bleed design (≥47.9 mA worst-case minimum load);
+bench measurement still carried to ticket 06.
 
 ## Assumptions and decisions taken in ticket 01 (no user input available)
 

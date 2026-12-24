@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate thread-2relay-2input.kicad_sch (tickets 02-03).
+"""Generate thread-2relay-2input.kicad_sch (tickets 02-04).
 
 Run with the system python3:  python3 generate_schematic.py
 (Uses only the stdlib; official KiCad symbol definitions are extracted from
@@ -13,7 +13,9 @@ where no suitable official symbol exists (TPS55340PWPR, TPS54331DR,
 LTC4412HVIS6, PRTR5V0U2X, USB4085-GF-A 16P, SRD-05VDC-SL-C, MSD1260-223MLD,
 IRF4905PBF / IRLML6244TRPBF whose official symbols' legacy pin numbering
 does not match the official footprints' pad numbering (TO-220 fp:
-G=1,D=2,S=3; SOT-23 fp: G=1,S=2,D=3), SMAJ24A, test points). The
+G=1,D=2,S=3; SOT-23 fp: G=1,S=2,D=3), SMAJ24A, test points, and from
+ticket 04: MEJ2S0505SC, LM393N, CD74HC4053, K817P8, BAT54LT1G, the
+VOLT/DRY jumper header). The
 ESP32-H2-WROOM-02C symbol is Espressif's official definition, vendored in
 thread_lib/Espressif.kicad_sym (extracted from
 github.com/espressif/kicad-libraries). Pin numbers in custom symbols match
@@ -371,6 +373,72 @@ def sym_testpoint():
                          "UART0 test pad (unpopulated)")
 
 
+def sym_mej2():
+    pins, body = col_pins(
+        [("1", "+Vin", "power_in"), ("2", "-Vin", "power_in")],
+        [("7", "+Vout", "power_out"), ("5", "-Vout", "power_out")])
+    return custom_symbol("thread-2relay-2input:MEJ2S0505SC", "U",
+                         pins, body, "Murata MEJ2S0505SC isolated DC-DC "
+                         "5V/400mA SIP; 1=+Vin 2=-Vin 5=-Vout 7=+Vout")
+
+
+def sym_lm393():
+    pins, body = col_pins(
+        [("1", "OUT1", "output"), ("2", "IN1-", "input"),
+         ("3", "IN1+", "input"), ("4", "GND", "power_in")],
+        [("8", "VCC", "power_in"), ("7", "OUT2", "output"),
+         ("6", "IN2-", "input"), ("5", "IN2+", "input")])
+    return custom_symbol("thread-2relay-2input:LM393N", "U",
+                         pins, body, "TI LM393N dual comparator PDIP-8; "
+                         "1=OUT1 2=IN1- 3=IN1+ 4=GND 5=IN2+ 6=IN2- "
+                         "7=OUT2 8=VCC")
+
+
+def sym_hc4053():
+    pins, body = col_pins(
+        [("1", "B1", "passive"), ("2", "B0", "passive"),
+         ("3", "C1", "passive"), ("4", "COMC", "passive"),
+         ("5", "C0", "passive"), ("6", "!E", "input"),
+         ("7", "VEE", "power_in"), ("8", "GND", "power_in")],
+        [("16", "VCC", "power_in"), ("15", "COMB", "passive"),
+         ("14", "COMA", "passive"), ("13", "A1", "passive"),
+         ("12", "A0", "passive"), ("11", "S0", "input"),
+         ("10", "S1", "input"), ("9", "S2", "input")])
+    return custom_symbol("thread-2relay-2input:CD74HC4053", "U",
+                         pins, body, "TI CD74HC4053 triple SPDT analog "
+                         "mux SOIC-16; Sn=L selects Yn0, Sn=H Yn1 "
+                         "(TI Table 7-3)")
+
+
+def sym_k817():
+    pins, body = col_pins(
+        [("1", "ANODE", "passive"), ("2", "CATHODE", "passive")],
+        [("4", "COLLECTOR", "passive"), ("3", "EMITTER", "passive")])
+    return custom_symbol("thread-2relay-2input:K817P8", "U",
+                         pins, body, "Vishay K817P8 phototransistor "
+                         "optocoupler DIP-4; 1=A 2=K 3=E 4=C, "
+                         "CTR bin 8 (130-260% @ IF=5mA)")
+
+
+def sym_bat54():
+    pins = [("1", "A", "passive", -3.81, 0, 0),
+            ("3", "K", "passive", 3.81, 0, 180),
+            ("2", "NC", "passive", 0, -3.81, 270)]
+    return custom_symbol("thread-2relay-2input:BAT54LT1G", "D",
+                         pins, (-2.54, -2.54, 2.54, 2.54),
+                         "onsemi BAT54LT1G Schottky SOT-23; "
+                         "1=A 2=NC 3=K (matches SOT-23 footprint)")
+
+
+def sym_jumper():
+    pins, body = col_pins(
+        [("1", "FV", "power_in")],
+        [("2", "JMP", "passive")])
+    return custom_symbol("thread-2relay-2input:Jumper_1x02", "JP",
+                         pins, body, "VOLT/DRY mode jumper header 1x02 "
+                         "2.54mm (Samtec TSW-102-07-G-S); fitted=DRY")
+
+
 CUSTOM = {
     "thread-2relay-2input:TPS55340PWP": sym_tps55340,
     "thread-2relay-2input:TPS54331DR": sym_tps54331,
@@ -383,6 +451,12 @@ CUSTOM = {
     "thread-2relay-2input:IRLML6244TRPBF": sym_irlml6244,
     "thread-2relay-2input:SMAJ24A": sym_smaj24a,
     "thread-2relay-2input:Test_Point": sym_testpoint,
+    "thread-2relay-2input:MEJ2S0505SC": sym_mej2,
+    "thread-2relay-2input:LM393N": sym_lm393,
+    "thread-2relay-2input:CD74HC4053": sym_hc4053,
+    "thread-2relay-2input:K817P8": sym_k817,
+    "thread-2relay-2input:BAT54LT1G": sym_bat54,
+    "thread-2relay-2input:Jumper_1x02": sym_jumper,
 }
 
 OFFICIAL = {
@@ -413,6 +487,7 @@ def lib_symbol(lib_id):
 
 # ------------------------------------------------------------- components ---
 R1206 = "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+R_AXIAL_0207 = "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal"
 C0805 = "Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder"
 C1206 = "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder"
 LCL = LOCAL_LIB  # project-local library name
@@ -456,8 +531,8 @@ COMP = [
     ("U4", "Espressif:ESP32-H2-WROOM-02C", "ESP32-H2-WROOM-02C",
      f"{LCL}:ESP32-H2-WROOM-02C", (300, 90),
      {"1": "+3V3", "2": "MOD_EN", "3": "NC", "4": "NC", "5": "GPIO10",
-      "6": "GPIO11", "7": "NC", "8": "MOD_BOOT", "9": "GND", "10": "NC",
-      "11": "NC", "12": "NC", "13": "GND", "14": "+3V3", "15": "NC",
+      "6": "GPIO11", "7": "NC", "8": "MOD_BOOT", "9": "GND", "10": "GPIO12",
+      "11": "NC", "12": "NC", "13": "GND", "14": "+3V3", "15": "GPIO22",
       "16": "NC", "17": "NC", "18": "NC", "19": "NC", "20": "GPIO25",
       "21": "UART_RX", "22": "UART_TX", "23": "USB_DM", "24": "USB_DP",
       "25": "NC", "26": "NC", "27": "NC", "28": "NC", "29": "GND"},
@@ -630,6 +705,138 @@ COMP = [
      {"1": "USB_VBUS", "2": "GND"}, ""),
     ("C24", "Device:C", "100nF", C0805, (75, 145),
      {"1": "VIN_P", "2": "GND"}, ""),
+    # ---- ticket 04: Field Inputs (VOLT + DRY) --------------------------
+    # Field rail "FV" (MEJ2 output +Vout) / "FCOM" (MEJ2 -Vout = Field
+    # Common). Terminal nodes IN1/IN2, sense taps IN1_S/IN2_S (between
+    # Rprot and the divider), divided senses IN1_DIV/IN2_DIV. HC4053 mux
+    # commons CMPi_P (comparator +) / CMPi_M (comparator -): VOLT mode
+    # (DRY_EN low, jumper removed) connects P=VREF_V, M=DIV; DRY mode
+    # (DRY_EN high) connects P=S(raw tap), M=VREF_D. See README calcs.
+    ("J5", "Connector:Screw_Terminal_01x03", "MKDS 2,5/3-5,08",
+     f"{LCL}:TerminalBlock_Phoenix_MKDS25_3P_1x03_P5.08mm_Horizontal",
+     (35, 190), {"1": "IN1", "2": "FCOM", "3": "IN2"}, ""),
+    ("J6", "thread-2relay-2input:Jumper_1x02", "TSW-102-07-G-S",
+     "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", (60, 205),
+     {"1": "FV", "2": "JMP_A"}, ""),
+    ("U6", "thread-2relay-2input:MEJ2S0505SC", "MEJ2S0505SC",
+     f"{LCL}:MEJ2S0505SC_SIP", (120, 190),
+     {"1": "+5V", "2": "GND", "5": "FCOM", "7": "FV"},
+     "https://www.murata-ps.com/products/power/mej2"),
+    ("U7", "thread-2relay-2input:LM393N", "LM393N/NOPB",
+     "Package_DIP:DIP-8_W7.62mm", (170, 205),
+     {"1": "CMP1_OUT", "2": "CMP1_M", "3": "CMP1_P", "4": "FCOM",
+      "5": "CMP2_P", "6": "CMP2_M", "7": "CMP2_OUT", "8": "FV"},
+     "https://www.ti.com/lit/ds/symlink/lm393.pdf"),
+    ("U8", "thread-2relay-2input:CD74HC4053", "CD74HC4053DR",
+     "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm", (170, 245),
+     {"1": "FCOM", "2": "IN1_DIV", "3": "FCOM", "4": "FCOM",
+      "5": "FCOM", "6": "FCOM", "7": "FCOM", "8": "FCOM",
+      "9": "DRY_EN", "10": "DRY_EN", "11": "DRY_EN", "12": "VREF_V",
+      "13": "IN1_S", "14": "CMP1_P", "15": "CMP1_M", "16": "FV"},
+     "https://www.ti.com/lit/ds/symlink/cd74hc4053.pdf"),
+    ("U9", "thread-2relay-2input:CD74HC4053", "CD74HC4053DR",
+     "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm", (250, 245),
+     {"1": "FCOM", "2": "IN2_DIV", "3": "FCOM", "4": "FCOM",
+      "5": "FCOM", "6": "FCOM", "7": "FCOM", "8": "FCOM",
+      "9": "DRY_EN", "10": "DRY_EN", "11": "DRY_EN", "12": "VREF_V",
+      "13": "IN2_S", "14": "CMP2_P", "15": "CMP2_M", "16": "FV"},
+     "https://www.ti.com/lit/ds/symlink/cd74hc4053.pdf"),
+    ("U10", "thread-2relay-2input:K817P8", "K817P8",
+     "Package_DIP:DIP-4_W7.62mm", (305, 190),
+     {"1": "OPT1_A", "2": "CMP1_OUT", "3": "GPIO12", "4": "+3V3"},
+     "https://www.vishay.com/docs/83742/k817p.pdf"),
+    ("U11", "thread-2relay-2input:K817P8", "K817P8",
+     "Package_DIP:DIP-4_W7.62mm", (305, 220),
+     {"1": "OPT2_A", "2": "CMP2_OUT", "3": "GPIO22", "4": "+3V3"},
+     "https://www.vishay.com/docs/83742/k817p.pdf"),
+    ("D11", "Device:D", "1N5819-E3/54",
+     "Diode_THT:D_DO-201AD_P5.08mm_Vertical_CathodeUp", (80, 205),
+     {"1": "JMP_A", "2": "DRY_EN"}, ""),
+    ("D12", "Device:D", "1N4148",
+     "Diode_THT:D_DO-35_SOD27_P5.08mm_Vertical_CathodeUp", (35, 225),
+     {"1": "DRY_EN", "2": "WET1"}, ""),
+    ("D13", "Device:D", "1N4148",
+     "Diode_THT:D_DO-35_SOD27_P5.08mm_Vertical_CathodeUp", (35, 255),
+     {"1": "DRY_EN", "2": "WET2"}, ""),
+    ("D14", "Device:D_Zener", "BZX55C6V2",
+     "Diode_THT:D_DO-35_SOD27_P5.08mm_Vertical_CathodeUp", (100, 190),
+     {"1": "FCOM", "2": "FV"}, ""),
+    ("D15", "thread-2relay-2input:BAT54LT1G", "BAT54LT1G",
+     "Package_TO_SOT_SMD:SOT-23", (110, 225),
+     {"1": "IN1_S", "2": "NC", "3": "FV"}, ""),
+    ("D16", "thread-2relay-2input:BAT54LT1G", "BAT54LT1G",
+     "Package_TO_SOT_SMD:SOT-23", (110, 240),
+     {"1": "FCOM", "2": "NC", "3": "IN1_S"}, ""),
+    ("D17", "thread-2relay-2input:BAT54LT1G", "BAT54LT1G",
+     "Package_TO_SOT_SMD:SOT-23", (110, 255),
+     {"1": "IN2_S", "2": "NC", "3": "FV"}, ""),
+    ("D18", "thread-2relay-2input:BAT54LT1G", "BAT54LT1G",
+     "Package_TO_SOT_SMD:SOT-23", (110, 270),
+     {"1": "FCOM", "2": "NC", "3": "IN2_S"}, ""),
+    ("D19", "Device:LED", "LTL-1CHG", "LED_THT:LED_D3.0mm", (290, 205),
+     {"1": "CMP1_OUT", "2": "LED1F_A"}, ""),
+    ("D20", "Device:LED", "LTL-1CHG", "LED_THT:LED_D3.0mm", (290, 235),
+     {"1": "CMP2_OUT", "2": "LED2F_A"}, ""),
+    ("R23", "Device:R", "91k", R1206, (60, 225),
+     {"1": "IN1", "2": "IN1_S"}, ""),
+    ("R24", "Device:R", "13k", R1206, (85, 225),
+     {"1": "IN1_S", "2": "IN1_DIV"}, ""),
+    ("R25", "Device:R", "10k", R1206, (85, 240),
+     {"1": "IN1_DIV", "2": "FCOM"}, ""),
+    ("R26", "Device:R", "91k", R1206, (60, 255),
+     {"1": "IN2", "2": "IN2_S"}, ""),
+    ("R27", "Device:R", "13k", R1206, (85, 255),
+     {"1": "IN2_S", "2": "IN2_DIV"}, ""),
+    ("R28", "Device:R", "10k", R1206, (85, 270),
+     {"1": "IN2_DIV", "2": "FCOM"}, ""),
+    ("R29", "Device:R", "370", R_AXIAL_0207, (52, 235),
+     {"1": "WET1", "2": "WET1M"}, ""),
+    ("R30", "Device:R", "370", R_AXIAL_0207, (72, 235),
+     {"1": "WET1M", "2": "IN1"}, ""),
+    ("R31", "Device:R", "370", R_AXIAL_0207, (52, 265),
+     {"1": "WET2", "2": "WET2M"}, ""),
+    ("R32", "Device:R", "370", R_AXIAL_0207, (72, 265),
+     {"1": "WET2M", "2": "IN2"}, ""),
+    ("R33", "Device:R", "91", R_AXIAL_0207, (100, 212),
+     {"1": "FV", "2": "FCOM"}, ""),
+    ("R34", "Device:R", "47k", R1206, (125, 250),
+     {"1": "FV", "2": "VREF_V"}, ""),
+    ("R35", "Device:R", "1.6k", R1206, (125, 262),
+     {"1": "VREF_V", "2": "FCOM"}, ""),
+    ("R36", "Device:R", "47k", R1206, (150, 262),
+     {"1": "FV", "2": "VREF_D"}, ""),
+    ("R37", "Device:R", "4.64k", R1206, (150, 274),
+     {"1": "VREF_D", "2": "FCOM"}, ""),
+    ("R38", "Device:R", "1M", R1206, (200, 215),
+     {"1": "CMP1_OUT", "2": "CMP1_P"}, ""),
+    ("R39", "Device:R", "1M", R1206, (200, 232),
+     {"1": "CMP2_OUT", "2": "CMP2_P"}, ""),
+    ("R40", "Device:R", "1k", R1206, (270, 190),
+     {"1": "FV", "2": "OPT1_A"}, ""),
+    ("R41", "Device:R", "1k", R1206, (270, 220),
+     {"1": "FV", "2": "OPT2_A"}, ""),
+    ("R42", "Device:R", "1k", R1206, (270, 205),
+     {"1": "FV", "2": "LED1F_A"}, ""),
+    ("R43", "Device:R", "1k", R1206, (270, 235),
+     {"1": "FV", "2": "LED2F_A"}, ""),
+    ("R44", "Device:R", "10k", R1206, (325, 190),
+     {"1": "GPIO12", "2": "GND"}, ""),
+    ("R45", "Device:R", "10k", R1206, (325, 220),
+     {"1": "GPIO22", "2": "GND"}, ""),
+    ("R46", "Device:R", "1k", R1206, (95, 205),
+     {"1": "DRY_EN", "2": "FCOM"}, ""),
+    ("C25", "Device:C", "100nF", C0805, (115, 215),
+     {"1": "FV", "2": "FCOM"}, ""),
+    ("C26", "Device:C", "10uF", C1206, (115, 230),
+     {"1": "FV", "2": "FCOM"}, ""),
+    ("C27", "Device:C", "100nF", C0805, (145, 215),
+     {"1": "+5V", "2": "GND"}, ""),
+    ("C28", "Device:C", "100nF", C0805, (190, 260),
+     {"1": "FV", "2": "FCOM"}, ""),
+    ("C29", "Device:C", "100nF", C0805, (205, 278),
+     {"1": "FV", "2": "FCOM"}, ""),
+    ("C30", "Device:C", "100nF", C0805, (265, 278),
+     {"1": "FV", "2": "FCOM"}, ""),
 ]
 
 PWR_FLAGS = [("+5V", (245, 45)), ("+3V3", (245, 150)), ("GND", (245, 165)),
@@ -643,6 +850,7 @@ TEXTS = [
     ("ESP32-H2 + USB", 250, 25),
     ("CHANNEL 1 (MAINS) + DRIVER", 250, 175),
     ("CHANNEL 2 (MAINS) + DRIVER", 250, 232),
+    ("FIELD INPUTS VOLT/DRY (ticket 04)", 25, 168),
     ("label-wired single sheet; see README netlist", 25, 282),
 ]
 
