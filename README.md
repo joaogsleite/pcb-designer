@@ -34,7 +34,11 @@ the archive root. Upload that zip as-is at jlcpcb.com (**Instant Quote →
 Add your gerber file**), then verify the layer count, thickness, and
 dimensions in JLCPCB's viewer match the board setup before paying. The zip
 covers bare-board fabrication; JLCPCB SMT assembly additionally needs a
-BOM/CPL with supplier part numbers.
+BOM/CPL with supplier part numbers. Project symbols therefore carry a hidden
+`LCSC` property (verified `C…` number — see `AGENTS.md` rule 9 and
+[`docs/agent-workflow.md`](docs/agent-workflow.md#bom-and-lcsc-part-numbers));
+`scripts/export.sh` always emits that column in the grouped `fab/bom.csv`
+and warns on populated parts missing a number.
 
 ## Layout
 
@@ -44,7 +48,7 @@ BOM/CPL with supplier part numbers.
 | `scripts/verify-install.sh` | Checks CLI, bundled Python/`pcbnew`, libraries, PATH |
 | `scripts/new-project.sh` | Scaffolds a project (`.kicad_pro/.kicad_sch/.kicad_pcb`) |
 | `scripts/check.sh` | ERC + DRC via `kicad-cli`, reports in `reports/` |
-| `scripts/export.sh` | Gerbers, drill, placement, netlist, BOM, PDF/SVG, render + JLCPCB zip → `fab/` |
+| `scripts/export.sh` | Gerbers, drill, placement, netlist, BOM (with LCSC column), PDF/SVG, render + JLCPCB zip → `fab/` |
 | `scripts/lib.sh` | Shared helpers (locate CLI / bundled Python / project files) |
 | `projects/<name>/` | Your projects (`fab/` and `reports/` are generated, git-ignored) |
 | `projects/blink-led/` | First project: tiny working example, generated board, DRC-clean |

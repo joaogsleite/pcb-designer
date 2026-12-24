@@ -13,7 +13,12 @@
 #                           the board setup in the .kicad_pcb file.
 #   fab/placement.csv       pick-and-place positions (mm)
 #   fab/<name>.netlist      KiCad netlist (s-expression)
-#   fab/bom.csv             bill of materials
+#   fab/bom.csv             bill of materials — Refs,Value,Footprint,LCSC,
+#                           Qty,DNP, grouped by Value,Footprint,LCSC (identical
+#                           parts = one row). The LCSC column is always present
+#                           (blank if a symbol has no LCSC property); export
+#                           warns, without failing, about populated refs
+#                           whose LCSC is blank.
 #   fab/schematic.pdf       schematic PDF
 #   fab/schematic-svg/      schematic SVGs (one per sheet)
 #   fab/board.png           3D-style top render (best effort)
@@ -75,7 +80,45 @@ fi
 
 if [ -f "$SCH_FILE" ]; then
     "$CLI" sch export netlist -o "$FAB/$PROJECT_NAME.netlist" "$SCH_FILE" >/dev/null 2>&1; step "netlist"
-    "$CLI" sch export bom -o "$FAB/bom.csv" "$SCH_FILE" >/dev/null 2>&1; step "bom.csv"
+    "$CLI" sch export bom \
+        --fields "Reference,Value,Footprint,LCSC,QUANTITY,DNP" \
+        --labels "Refs,Value,Footprint,LCSC,Qty,DNP" \
+        --group-by "Value,Footprint,LCSC" \
+        -o "$FAB/bom.csv" "$SCH_FILE" >/dev/null 2>&1; step "bom.csv"
+    # Non-fatal: list populated refs with a blank LCSC so gaps are visible
+    # (legacy projects like blink-led have no LCSC data — warn, don't fail).
+    # python3's csv module handles quoted fields containing commas, e.g.
+    # Value "MKDS 2,5/3-5,08". DNP rows are skipped (not populated).
+    if [ -f "$FAB/bom.csv" ]; then
+        python3 - "$FAB/bom.csv" <<'PY' || echo "warn could not check bom.csv for missing LCSC values"
+import csv, sys
+path = sys.argv[1]
+missing = []
+try:
+    with open(path, newline="", encoding="utf-8-sig") as fh:
+        reader = csv.DictReader(fh)
+        fields = {n.lower().strip(): n for n in (reader.fieldnames or [])}
+        if "lcsc" not in fields:
+            print(f"warn bom.csv: no LCSC column found in {path}")
+            sys.exit(0)
+        refs_key = fields.get("refs") or fields.get("reference") or (reader.fieldnames or ["Refs"])[0]
+        lcsc_key, dnp_key = fields["lcsc"], fields.get("dnp")
+        for row in reader:
+            if dnp_key and (row.get(dnp_key) or "").strip():
+                continue
+            if not (row.get(lcsc_key) or "").strip():
+                refs = (row.get(refs_key) or "").strip()
+                if refs:
+                    missing.append(refs)
+except OSError as exc:
+    print(f"warn could not read {path} for LCSC check: {exc}")
+    sys.exit(0)
+if missing:
+    print("warn bom.csv: populated part(s) with no LCSC number: " + ", ".join(missing))
+    print("     Add a hidden LCSC property (C... number) to those symbols — see docs/agent-workflow.md.")
+    print("     Blank LCSC = not JLCPCB-assemblable via LCSC (consign, or source by MPN elsewhere).")
+PY
+    fi
     "$CLI" sch export pdf -o "$FAB/schematic.pdf" "$SCH_FILE" >/dev/null 2>&1; step "schematic.pdf"
     "$CLI" sch export svg -o "$FAB/schematic-svg" "$SCH_FILE" >/dev/null 2>&1; step "schematic-svg/"
 else

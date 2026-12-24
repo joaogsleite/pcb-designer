@@ -53,7 +53,8 @@ through `kicad-cli` and KiCad's bundled Python (`pcbnew`).
 8. **Deliverables & validation**: A finished project delivers a complete,
    manufacturable schematic and routed PCB under `projects/<name>/`; if it is
    generated programmatically, keep the reproducible generation script in the
-   project; its BOM gives exact manufacturer part numbers. For non-trivial
+   project; its BOM gives exact manufacturer part numbers (including verified
+   LCSC `C…` numbers where applicable — see rule 9). For non-trivial
    boards, keep design notes in the project `README.md` documenting component
    selection and datasheet references, applicable power, thermal, current and
    isolation calculations, programming/recovery procedure, GPIO/interface
@@ -62,6 +63,20 @@ through `kicad-cli` and KiCad's bundled Python (`pcbnew`).
    exceptions; flag unmet requirements and unverified assumptions — never
    silently downgrade a specification, and never claim safety or electrical
    compliance from ERC/DRC alone.
+9. **LCSC part numbers (BOM)**: every populated (non-DNP) symbol must carry a
+   hidden `LCSC` property with its verified `C…` number. For generated
+   schematics the source of truth is the generator's component table (e.g.
+   `COMP` in `generate_schematic.py`) — never hand-edit `.kicad_sch` or
+   `fab/bom.csv` as the only copy. `scripts/export.sh` always exports
+   `fab/bom.csv` with an `LCSC` column (grouped by Value+Footprint+LCSC) and
+   warns on populated parts missing a number. Verify each number against the
+   actual LCSC/JLCPCB listing (exact MPN, specs, package) — never guess or
+   invent a C-number. A blank `LCSC` is a documented exception only (part not
+   on LCSC / no verified match): list it in the project README/BOM notes,
+   never silently leave it, and consign it or source it by MPN. An LCSC
+   number only enables JLCPCB matching — THT parts additionally need JLCPCB
+   wave/hand-solder eligibility, otherwise source by MPN (PCBWay/AISLER),
+   consign, or hand-assemble. See `docs/agent-workflow.md` § BOM and LCSC.
 
 ## Handy commands
 

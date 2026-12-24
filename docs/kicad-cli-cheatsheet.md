@@ -24,10 +24,22 @@ nets, `-D KEY=VALUE` for project variables. `scripts/check.sh` uses
 
 ```sh
 kicad-cli sch export netlist -o fab/my.netlist my.kicad_sch   # --format kicadsexpr|kicadxml|spice|…
-kicad-cli sch export bom     -o fab/bom.csv   my.kicad_sch   # --fields "Reference,Value,Footprint,…"
+kicad-cli sch export bom \
+    --fields "Reference,Value,Footprint,LCSC,QUANTITY,DNP" \
+    --labels "Refs,Value,Footprint,LCSC,Qty,DNP" \
+    --group-by "Value,Footprint,LCSC" \
+    -o fab/bom.csv my.kicad_sch
 kicad-cli sch export pdf     -o fab/schematic.pdf my.kicad_sch
 kicad-cli sch export svg     -o fab/schematic-svg/ my.kicad_sch   # NOTE: -o is a directory
 ```
+
+The BOM command above is what `scripts/export.sh` runs: it always emits an
+`LCSC` column (blank where a symbol has no `LCSC` property) and groups
+identical parts — same `Value`+`Footprint`+`LCSC` — into one row with
+combined refs. After generating `bom.csv`, `export.sh` warns (without
+failing) about populated (non-DNP) refs whose `LCSC` is blank. See
+[agent-workflow](agent-workflow.md#bom-and-lcsc-part-numbers) for the
+`LCSC` property convention.
 
 ## PCB exports
 

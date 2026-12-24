@@ -317,6 +317,48 @@ ADP3050 SEPIC and SMAJ26A TVS are superseded — Appendix A.)
 | Resistors (SMD) | Yageo **RC1206FR-07\*** thick-film 1206, 1 %, 0.25 W (200 V, ±100 ppm/°C ≤10 MΩ) — 41 fitted: 100 Ω×2, 330 Ω×2, 470 Ω, 1 kΩ×5, 1.6 kΩ, 2.2 kΩ, 3.24 kΩ, 4.64 kΩ, 5.1 kΩ×2, 10 kΩ×10, 13 kΩ×2, 29.4 kΩ, 30.9 kΩ, 47 kΩ×2, 56.2 kΩ, 91 kΩ×2, 95.3 kΩ, 100 kΩ, 133 kΩ, 1 MΩ×3 | Value-specific suffix per Yageo coding (verified example: 10 kΩ = RC1206FR-0710KL); 1 % tolerance is the §8.4 design basis | Series + coding verified (ticket 01); confirm each suffix at order |
 | Capacitors (SMD) | Murata **GRM21BR71H104KA01L** baseline (100 nF, X7R, 50 V, 0805; 1206 placements use the GRM31-class equivalent) — fitted: 100 nF×13, 47 nF, 10 nF, 1000 pF, 100 pF, 47 pF, 1 µF, 2.2 µF, 10 µF×5, 22 µF×2, 47 µF×2 (0805/1206 per COMP footprint) | 50 V class covers every node voltage on this board (max ≈29 V at the SEPIC coupling cap) | Series baseline verified (ticket 01); confirm value suffix + voltage at order |
 
+**LCSC numbers (BOM `LCSC` column).** Every `COMP` entry in
+`generate_schematic.py` now carries an `lcsc` field, emitted as a hidden
+schematic property; the exported BOM groups by Value+Footprint+LCSC.
+**58 of 65 distinct purchasable parts (114 of 126 fitted refs) have a
+verified LCSC `C…` number** — each checked against its LCSC product page
+(manufacturer, MPN, package and key specs) on 2026-12-24. Generic passives
+resolve to concrete listings in the baseline series above: SMD resistors
+are Yageo RC1206FR-07 (±1 %, 250 mW, 1206) per value; SMD capacitors are
+Murata GRM21B/GRM31 or Samsung equivalents (0805 50 V X7R/C0G; 1206 bulk
+10 µF 50 V X5R, 22 µF/47 µF 25 V X5R, 2.2 µF 50 V X7R); C1 is the Nichicon
+UHE1H471MHD3 baseline. Recorded non-identical-but-verified listings:
+BZX55C5V1/C6V2/C12 and 1N4148 as the Vishay `-TAP` (ammo-pack) variants of
+the same JEDEC parts (Vz, 500 mW, DO-35 verified on the listing), B340B as
+DIODES B340B-13-F (SMB), and CDRH103-6R8 as the Sumida full orderable
+CDRH103RNP-6R8NC-B. Several verified listings showed low/zero LCSC stock
+at verification (e.g. LTC4412HVIS6#TRPBF: 1 pc, UHE1H471MHD3: 8 pc,
+LTL-1CHE/LTL-1CHG and MKDS 3P: 0 pc, some Yageo E96 values: 0 pc) —
+confirm stock when ordering; the number identifies the part regardless.
+
+Parts **left blank** (no verified exact LCSC listing; source by MPN or
+consign — a blank here is a documented exception, never a guess):
+
+- **U4 ESP32-H2-WROOM-02C** — not listed on LCSC (only the footprint-
+  incompatible ESP32-H2-MINI-1 modules and the bare ESP32-H2FH4 SoC are).
+- **U6 MEJ2S0505SC** — the Murata part is not listed on LCSC (only a
+  YLPTEC clone listing under the same name was found; not recorded).
+- **U8, U9 CD74HC4053DR** — TI part not listed on LCSC under this MPN
+  (only a clone 74HC4053DRG listing found; not recorded).
+- **U10, U11 K817P8** — no LCSC listing found; major distributors list
+  K817P8 as obsolete — last-time-buy / source by MPN and watch SLS (§10).
+- **L1 MSD1260-223MLD** — Coilcraft part not listed on LCSC.
+- **R29–R33 PR01 axials (370 Ω ×4, 91 Ω)** — the design-basis 1 % FA100
+  codes are not listed on LCSC (PR01 appears only in ±5 % JR500 variants;
+  91 Ω found, 370 Ω not). Left blank rather than silently downgrade the
+  tolerance; source by MPN, or accept ±5 % only after a design review.
+- **TP1–TP3** — unpopulated test pads, not purchasable parts.
+
+An LCSC number only enables JLCPCB matching: it does **not** make a THT
+part wave/handsolder-eligible at JLCPCB. This board remains hand-assembled
+(next paragraph); consigned/THT parts above are sourced by the exact MPNs
+in the table above.
+
 Hand-soldering throughout (THT/SOIC/SOT-23/0805–1206); smallest joints are
 the SOT143B ESD array and TSOT-23-6 OR-ing controller — fine-tip,
 flux-assisted. All 126 placed components are on the top side (the board
@@ -646,7 +688,12 @@ verify layers/thickness/dimensions in JLCPCB's viewer against the
 `.kicad_pcb` setup: 2 layers, 1.6 mm, 2 oz copper, 110 × 80 mm** — the zip
 carries no stackup instruction the fab can obey automatically. JLCPCB SMT
 assembly is out of scope; it would additionally need a BOM/CPL with
-supplier part numbers (use §7.1 exact MPNs).
+supplier part numbers (use §7.1 exact MPNs). The exported `bom.csv` now
+carries a verified `LCSC` column for 58 of 65 distinct purchasable parts
+(grouped by Value+Footprint+LCSC); the 7 distinct parts left blank are
+listed with reasons in §7.1 and must be sourced by MPN or consigned. An
+LCSC number enables JLCPCB matching only — THT parts additionally need
+wave/hand-solder eligibility, so this board stays hand-assembled.
 
 ## 12. Verification record (handover gate)
 
