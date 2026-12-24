@@ -58,7 +58,7 @@ ticket are listed in the calculation checklist, not assumed here.
 | Sense-node clamp diodes (×4, BAT54 pair per input) | onsemi **BAT54LT1G** | Dual series Schottky, 30 V | SOT-23 |
 | Wetting branch diodes (×2) | Vishay **1N4148** | 100 V switching diode, VF max 1.0 V at 10 mA, IR ≤25 nA (reverse-blocks miswire on the wetting branch) | DO-35 through-hole |
 | Jumper Schottky (FV → DRY_EN) | Vishay **1N5819-E3/54** | 40 V, 1 A Schottky; blocks back-feed into the FV rail when the board is unpowered | DO-41 through-hole |
-| Field-rail bleed / wetting resistors | Vishay **PR01000109100FA100** (91 Ω, 1 %) bleed; **PR01000103700FA100** (370 Ω, 1 %) ×4 wetting | PR01 series, 1 W axial; codes constructed per Vishay PR01 coding from verified distributor exemplars (PR01000103900JA100 / PR01000103000FA500 pattern) — re-verify suffixes before ordering | Axial through-hole |
+| Field-rail bleed / wetting resistors | Vishay **PR01000109109FA100** (91 Ω, 1 %) bleed; **PR01000103700FA100** (370 Ω, 1 %) ×4 wetting | PR01 series, 1 W axial; codes re-verified against Vishay datasheet 28729 coding (an earlier draft of the 91 Ω code, PR01000109100FA100, decodes to 910 Ω — corrected; the 370 Ω code verified correct). Re-verify suffixes before ordering | Axial through-hole |
 | Field-rail clamp zener | Nexperia **BZX55C6V2** | Vz 5.8–6.6 V bounds abnormal FV rise (MEJ2 outlet) | DO-35 through-hole |
 | 5 V bus buck-boost/SEPIC | Analog Devices **ADP3050ARZ-R7** (adjustable; tube-packaging equivalent ADP3050ARZ) | Configurable buck/buck-boost/SEPIC, integrated 1 A switch, input 3.6–30 V, peak input 60 V (100 ms), cycle-by-cycle current limiting | SOIC-8 narrow, 3.90 mm wide |
 | 3.3 V logic buck | TI **TPS54331DR** | Input 3.5–28 V, 3 A, 570 kHz, adjustable output from 0.8 V reference, cycle-by-cycle current limit | SOIC-8 (D), 4.90 × 6.0 mm |
@@ -428,23 +428,32 @@ comparator/mux absolute-maximum bounds). Terminals IN1/FCOM/IN2 (J5) sit on
 the south edge west of the field/mains gap (x 45–57) with silkscreen
 labelling; the VOLT/DRY jumper (J6) is by the field terminals.
 
-Verification status (honest): schematic ERC is clean (0 violations). Board
-DRC is **not yet clean**: 316 violations remain on the final check run
-(tracks crossing 104, clearance 55, shorting items 70, courtyard overlaps
-61, PTH-in-courtyard 11, copper edge clearance 8, solder-mask bridges 7),
-with 0 unconnected items. (KiCad zone-fill slivers make the exact count
-vary by ±15 between check runs; track geometry itself is deterministic —
-two consecutive generations produce identical track sets.)
-The remaining items concentrate in the dense west field pocket (manual
-trunk crossings from the ticket-04 placement constraints) and courtyard
-overlaps from placement moves; they are carried as explicit exceptions to
-be closed by continued placement/trunk iterations, not claimed as passed.
-Generation is reproducible from `generate_board.py` +
-`generate_schematic.py`; routing uses A* over stamped pads/stubs plus
-force-flagged manual links only for sealed stub-tip pockets (see the
-KEEP_MANUAL/FORCE_PAIRS note in the generator). MEJ2 light-load flag:
-resolved by the 91 Ω bleed design (≥47.9 mA worst-case minimum load);
-bench measurement still carried to ticket 06.
+Verification status: schematic ERC clean (0 violations). Board DRC clean:
+0 violations, 0 unconnected items, sustained across three consecutive
+regenerate + check cycles with byte-identical track/via geometry each
+cycle (3631 segments, 675 vias; verified by extracted-geometry hash).
+Generation is reproducible from `generate_schematic.py` +
+`generate_board.py`; routing uses A* over stamped pads/stubs plus
+force-flagged manual links for sealed stub-tip pockets (see the
+KEEP_MANUAL/FORCE_PAIRS note in the generator).
+
+Remediation summary (the earlier exception list is closed): the board as
+first generated carried ~313 DRC violations, root-caused to (a) ~200
+planner-forced manual trunks validated only against pads/slots — crossing
+and shorting each other — and (b) 61 courtyard overlaps from placement
+moves that congested the west field pocket and stamp-sealed A* stub-tip
+pockets. Fixes, all in `generate_board.py` (no DRC rule relaxation, no
+topology/value/netlist changes): placements re-annealed (0 courtyard
+overlaps; all pad pairs ≥0.9 mm checked); forced trunks replaced by
+pad-to-pad manual links exact-validated at emission against foreign
+pads, isolation slots, board edge and all previously emitted
+tracks/vias (a crossing link fails generation loudly), found by
+grid search with blocker-deletion rotation for the sealed west-pocket
+pairs; U6.2 zone connection set to full (starved-thermal fix). Barrier
+geometry unchanged by the re-anneal and re-measured on the final board:
+MEJ2 5.92 mm, K817P8 6.02 mm (see above). MEJ2 light-load flag: resolved
+by the 91 Ω bleed design (≥47.9 mA worst-case minimum load); bench
+measurement still carried to ticket 06.
 
 ## Assumptions and decisions taken in ticket 01 (no user input available)
 

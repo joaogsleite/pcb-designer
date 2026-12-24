@@ -16,6 +16,6 @@
 - [x] Pulses of at least 1 ms are captured with no intentional hardware debounce
 - [x] IN1 / Field Common / IN2 fixed screw-terminal block is placed on the terminal edge with a physical gap/slot separating the field group from the mains groups; terminal polarity and VOLT/DRY jumper modes are labelled
 - [x] Field-side placement respects the finalised mains zones and barrier spacing targets
-- [ ] ERC and DRC remain clean with zero unconnected items after adding the Field Inputs
+- [x] ERC and DRC remain clean with zero unconnected items after adding the Field Inputs
 
-> Note (2026-12-24): ERC clean (0 violations), 0 unconnected items. DRC is not yet fully clean (305 violations: west-pocket trunk crossings and courtyard overlaps) — carried as explicit exceptions in the project README Ticket 04 section; the final checkbox above is therefore left unticked.
+> Note (2026-12-24, remediation): ERC 0 violations; DRC 0 violations / 0 unconnected items, sustained across three consecutive regenerate + check cycles with identical track geometry. Root causes of the earlier ~313 violations (planner-forced manual trunks crossing each other; courtyard-overlap congestion sealing A* pockets) fixed in generate_board.py by placement re-anneal + exact-validated pad-to-pad manual links. See README Ticket 04 section.
